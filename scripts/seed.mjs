@@ -302,8 +302,8 @@ batch.set(clubRef, {
   goalYear: year,
   yearlyGoalCents: 6_000_000,
   raisedByYear: { [String(year)]: raisedThisYear },
-  // Sample numbers for memberships and other fundraising the club enters by hand.
-  otherFundsByYear: { [String(year)]: { membershipCents: 1_200_000, otherCents: 350_000 } },
+  // Sample number for other fundraising the club enters by hand.
+  otherFundsByYear: { [String(year)]: { otherCents: 350_000 } },
   membership: {
     mode: 'trailosaurus',
     externalUrl: '',

@@ -258,8 +258,12 @@ export async function saveClubSettings(clubId: string, input: ClubSettingsInput)
   await updateDoc(doc(db, 'clubs', clubId), { ...input })
 }
 
-export async function saveOtherFunds(clubId: string, year: number, funds: OtherFunds) {
-  await updateDoc(doc(db, 'clubs', clubId), { [`otherFundsByYear.${year}`]: funds })
+/** Membership and other totals are edited on different tabs, so each save only touches its own field. */
+export async function saveOtherFunds(clubId: string, year: number, funds: Partial<OtherFunds>) {
+  await updateDoc(
+    doc(db, 'clubs', clubId),
+    Object.fromEntries(Object.entries(funds).map(([field, cents]) => [`otherFundsByYear.${year}.${field}`, cents])),
+  )
 }
 
 export async function saveMembershipSettings(clubId: string, settings: MembershipSettings) {

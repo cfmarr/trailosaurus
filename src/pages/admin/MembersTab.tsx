@@ -19,7 +19,7 @@ import { notifications } from '@mantine/notifications'
 import { IconDownload, IconPlus, IconTrash } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { useClubData } from '../../lib/ClubDataContext'
-import { saveMembershipSettings, subscribeMembers } from '../../lib/data'
+import { saveMembershipSettings, saveOtherFunds, subscribeMembers } from '../../lib/data'
 import { formatCents, MAX_DONATION_CENTS, MIN_DONATION_CENTS } from '../../lib/money'
 import { memberStatus, membersCsv, newTierId, type MemberStatus } from '../../lib/membership'
 import type { Club, Member, MembershipMode, MembershipTier } from '../../lib/types'
@@ -63,6 +63,9 @@ function MembershipSettingsForm({ club }: { club: Club }) {
   const [externalUrl, setExternalUrl] = useState(saved.externalUrl)
   const [pitch, setPitch] = useState(saved.pitch)
   const [tiers, setTiers] = useState<TierDraft[]>(saved.tiers.map(({ priceCents, ...t }) => ({ ...t, price: priceCents / 100 })))
+  const [soldElsewhere, setSoldElsewhere] = useState<number | string>(
+    (club.otherFundsByYear[String(club.goalYear)]?.membershipCents ?? 0) / 100,
+  )
   const [saving, setSaving] = useState(false)
 
   const urlError = mode === 'external' && !isWebUrl(externalUrl) ? 'Enter the full address, starting with https://' : null
@@ -83,6 +86,8 @@ function MembershipSettingsForm({ club }: { club: Club }) {
     setSaving(true)
     try {
       await saveMembershipSettings(clubId, { mode, externalUrl: externalUrl.trim(), pitch: pitch.trim(), tiers: cleanTiers })
+      if (mode !== 'trailosaurus')
+        await saveOtherFunds(clubId, club.goalYear, { membershipCents: Math.round((Number(soldElsewhere) || 0) * 100) })
       notifications.show({ message: 'Membership settings saved', color: 'forest' })
     } catch (err) {
       notifications.show({ message: err instanceof Error ? err.message : 'Save failed', color: 'red' })
@@ -134,10 +139,18 @@ function MembershipSettingsForm({ club }: { club: Club }) {
             onChange={(e) => setExternalUrl(e.currentTarget.value)}
             error={externalUrl && urlError}
           />
-          <Text size="xs" c="dimmed">
-            Enter what members pay through your own system on the Club tab so the club ring includes it.
-          </Text>
         </>
+      )}
+      {mode !== 'trailosaurus' && (
+        <NumberInput
+          label={`Memberships sold through your own system in ${club.goalYear}`}
+          description="Counts toward the club ring. No fee is taken on it."
+          prefix="$"
+          thousandSeparator=","
+          min={0}
+          value={soldElsewhere}
+          onChange={setSoldElsewhere}
+        />
       )}
       {mode !== 'off' && (
         <Textarea

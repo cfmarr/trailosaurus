@@ -40,7 +40,7 @@ describe('rings', () => {
   })
 
   it('reads the club ring for the goal year', () => {
-    const club = { goalYear: 2026, yearlyGoalCents: 5000, raisedByYear: { '2025': 9, '2026': 2500 }, otherFundsByYear: {}, membershipsByYear: {} }
+    const club = { goalYear: 2026, yearlyGoalCents: 5000, raisedByYear: { '2025': 9, '2026': 2500 }, otherFundsByYear: {}, membershipsByYear: {}, membership: { mode: 'off' } }
     expect(clubRing(club as unknown as Club)).toEqual({ raisedCents: 2500, goalCents: 5000 })
   })
 
@@ -67,14 +67,15 @@ describe('club ring', () => {
     yearlyGoalCents: 10_000,
     raisedByYear: { '2026': 1_000, '2025': 9_999 },
     otherFundsByYear: { '2026': { membershipCents: 3_000, otherCents: 500 }, '2025': { membershipCents: 9_999, otherCents: 0 } },
-    membershipsByYear: {},
+    membershipsByYear: { '2026': 700 },
+    membership: { mode: 'external' },
   } as unknown as Club
   it('adds memberships and other fundraising for the goal year to Trailosaurus gifts', () => {
     expect(clubSources(club)).toEqual({ trailosaurusCents: 1_000, membershipCents: 3_000, otherCents: 500 })
     expect(clubRing(club)).toEqual({ raisedCents: 4_500, goalCents: 10_000 })
   })
-  it('adds memberships sold on Trailosaurus to the ones the club entered', () => {
-    expect(clubSources({ ...club, membershipsByYear: { '2026': 700 } } as Club).membershipCents).toBe(3_700)
+  it('counts only memberships sold here when the club sells on Trailosaurus', () => {
+    expect(clubSources({ ...club, membership: { ...club.membership, mode: 'trailosaurus' } }).membershipCents).toBe(700)
   })
   it('treats a year with nothing entered as zero', () => {
     expect(clubRing({ ...club, goalYear: 2027 } as Club)).toEqual({ raisedCents: 0, goalCents: 10_000 })
