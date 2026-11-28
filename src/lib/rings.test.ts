@@ -71,10 +71,10 @@ describe('club ring', () => {
     membership: { mode: 'external' },
   } as unknown as Club
   it('adds memberships and other fundraising for the goal year to Trailosaurus gifts', () => {
-    expect(clubSources(club)).toEqual({ trailosaurusCents: 1_000, membershipCents: 3_000, otherCents: 500 })
-    expect(clubRing(club)).toEqual({ raisedCents: 4_500, goalCents: 10_000 })
+    expect(clubSources(club)).toEqual({ trailosaurusCents: 1_000, membershipCents: 3_700, otherCents: 500 })
+    expect(clubRing(club)).toEqual({ raisedCents: 5_200, goalCents: 10_000 })
   })
-  it('counts only memberships sold here when the club sells on Trailosaurus', () => {
+  it('ignores hand-entered memberships when the club sells on Trailosaurus', () => {
     expect(clubSources({ ...club, membership: { ...club.membership, mode: 'trailosaurus' } }).membershipCents).toBe(700)
   })
   it('treats a year with nothing entered as zero', () => {
