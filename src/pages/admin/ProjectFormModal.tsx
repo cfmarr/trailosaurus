@@ -35,7 +35,8 @@ export function ProjectFormModal({ project, onClose }: { project: Project | null
     const live = projects.find((p) => p.id === project?.id) ?? project
     let nextStatus = live && status === project?.status ? live.status : status
     if (live && nextStatus === 'funding' && cost <= live.raisedCents) nextStatus = 'funded'
-    else if (live && nextStatus === 'funded' && status === project?.status && cost > live.raisedCents) nextStatus = 'funding'
+    else if (live && nextStatus === 'funded' && status === project?.status && cost > live.costCents && cost > live.raisedCents)
+      nextStatus = 'funding'
     try {
       await saveProject(clubId, project?.id ?? null, {
         title: title.trim(),
