@@ -243,7 +243,7 @@ export async function uploadPhoto(clubId: string, file: File): Promise<string> {
     .replace(/[^\w-]+/g, '-')
     .slice(-50)
   const ext = blob.type === 'image/webp' ? 'webp' : (file.name.split('.').pop() ?? 'jpg')
-  const photoRef = ref(storage, `clubs/${clubId}/photos/${Date.now()}-${base}.${ext}`)
+  const photoRef = ref(storage, `clubs/${clubId}/photos/${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${base}.${ext}`)
   await uploadBytes(photoRef, blob, { contentType: blob.type || file.type })
   return getDownloadURL(photoRef)
 }
