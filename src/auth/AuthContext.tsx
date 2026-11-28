@@ -1,6 +1,7 @@
 import { onAuthStateChanged, signOut as fbSignOut, type User } from 'firebase/auth'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { auth } from '../lib/firebase'
+import { doc, getDoc } from 'firebase/firestore'
+import { auth, db } from '../lib/firebase'
 import { useClubData } from '../lib/ClubDataContext'
 
 interface AuthState {
@@ -13,17 +14,29 @@ interface AuthState {
 const AuthContext = createContext<AuthState | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const { club } = useClubData()
+  const { clubId } = useClubData()
   const [user, setUser] = useState<User | null | undefined>(undefined)
+  const [managerOf, setManagerOf] = useState<{ key: string; isManager: boolean } | null>(null)
 
   useEffect(() => onAuthStateChanged(auth, setUser), [])
 
-  const isManager = Boolean(
-    user?.email && user.emailVerified && club?.managerEmails.includes(user.email),
-  )
+  const email = user?.emailVerified ? user.email : null
+  const key = `${clubId}/${email}`
+  useEffect(() => {
+    if (!email) return
+    let cancelled = false
+    getDoc(doc(db, 'clubs', clubId, 'managers', email))
+      .then((snap) => !cancelled && setManagerOf({ key, isManager: snap.exists() }))
+      .catch(() => !cancelled && setManagerOf({ key, isManager: false }))
+    return () => {
+      cancelled = true
+    }
+  }, [clubId, email, key])
+
+  const isManager = Boolean(email && managerOf?.key === key && managerOf.isManager)
   const value: AuthState = {
     user: user ?? null,
-    loading: user === undefined,
+    loading: user === undefined || Boolean(email && managerOf?.key !== key),
     isManager,
     signOut: () => fbSignOut(auth),
   }

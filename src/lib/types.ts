@@ -25,7 +25,6 @@ export interface Club {
   /** Donations received per calendar year, keyed by year ("2026"). Written only by Cloud Functions. */
   raisedByYear: Record<string, number>
   platformFeeBps: number
-  managerEmails: string[]
   stripeAccountId: string | null
   stripeChargesEnabled: boolean
 }

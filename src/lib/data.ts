@@ -34,7 +34,6 @@ export function toClub(id: string, d: DocumentData): Club {
     yearlyGoalCents: num(d.yearlyGoalCents),
     raisedByYear: (d.raisedByYear as Record<string, number> | undefined) ?? {},
     platformFeeBps: num(d.platformFeeBps, 500),
-    managerEmails: Array.isArray(d.managerEmails) ? d.managerEmails : [],
     stripeAccountId: typeof d.stripeAccountId === 'string' ? d.stripeAccountId : null,
     stripeChargesEnabled: d.stripeChargesEnabled === true,
   }

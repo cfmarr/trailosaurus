@@ -272,10 +272,10 @@ batch.set(clubRef, {
   yearlyGoalCents: 6_000_000,
   raisedByYear: { [String(year)]: raisedThisYear },
   platformFeeBps: 500,
-  managerEmails: [MANAGER.email, 'cfmarr@gmail.com'],
   stripeAccountId: null,
   stripeChargesEnabled: false,
 })
+for (const email of [MANAGER.email, 'cfmarr@gmail.com']) batch.set(clubRef.collection('managers').doc(email), { email })
 for (const { id, ...trail } of trails) batch.set(clubRef.collection('trails').doc(id), { clubId: CLUB_ID, ...trail })
 projects.forEach(({ id, ...project }, i) =>
   batch.set(clubRef.collection('projects').doc(id), {
