@@ -76,8 +76,11 @@ h4 {
   border-top-color: rgba(239, 229, 219, 0.12);
 }
 
-.maplibregl-ctrl-group button .maplibregl-ctrl-icon {
-  filter: invert(0.92);
+/* MapLibre already ships light icons in forced-colors mode. */
+@media not (forced-colors: active) {
+  .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+    filter: invert(0.92);
+  }
 }
 
 /* Neumorphic clay: controls look raised, pressed states sink in. */
