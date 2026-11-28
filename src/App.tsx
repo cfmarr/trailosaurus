@@ -1,12 +1,15 @@
-import { Center, Loader, Stack, Text, Title } from '@mantine/core'
-import { Route, Routes } from 'react-router-dom'
-import { useClubData } from './lib/ClubDataContext'
-import AdminPage from './pages/admin/AdminPage'
-import MapPage from './pages/MapPage'
-import SignInPage from './pages/SignInPage'
+import { Center, Loader, Stack, Text, Title } from "@mantine/core";
+import { lazy, Suspense } from "react";
+import { Route, Routes } from "react-router-dom";
+import { useClubData } from "./lib/ClubDataContext";
+import MapPage from "./pages/MapPage";
+
+// Manager-only screens load on demand so donors never download them.
+const AdminPage = lazy(() => import("./pages/admin/AdminPage"));
+const SignInPage = lazy(() => import("./pages/SignInPage"));
 
 export default function App() {
-  const { club, loading, error } = useClubData()
+  const { club, loading, error } = useClubData();
 
   if (error && !club) {
     return (
@@ -18,21 +21,17 @@ export default function App() {
           </Text>
         </Stack>
       </Center>
-    )
+    );
   }
-  if (loading) {
-    return (
-      <Center h="100dvh">
-        <Loader />
-      </Center>
-    )
-  }
+  if (loading) return <Loading />;
   if (!club) {
     return (
       <Center h="100dvh" p="lg">
-        <Text c="dimmed">No club found. Run npm run seed against the emulators.</Text>
+        <Text c="dimmed">
+          No club found. Run npm run seed against the emulators.
+        </Text>
       </Center>
-    )
+    );
   }
 
   return (
@@ -40,9 +39,31 @@ export default function App() {
       <Route path="/" element={<MapPage />} />
       <Route path="/trails/:trailId" element={<MapPage />} />
       <Route path="/projects/:projectId" element={<MapPage />} />
-      <Route path="/sign-in" element={<SignInPage />} />
-      <Route path="/admin/*" element={<AdminPage />} />
+      <Route
+        path="/sign-in"
+        element={
+          <Suspense fallback={<Loading />}>
+            <SignInPage />
+          </Suspense>
+        }
+      />
+      <Route
+        path="/admin/*"
+        element={
+          <Suspense fallback={<Loading />}>
+            <AdminPage />
+          </Suspense>
+        }
+      />
       <Route path="*" element={<MapPage />} />
     </Routes>
-  )
+  );
+}
+
+function Loading() {
+  return (
+    <Center h="100dvh">
+      <Loader />
+    </Center>
+  );
 }

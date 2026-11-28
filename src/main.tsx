@@ -12,13 +12,16 @@ import { AuthProvider } from './auth/AuthContext'
 import { ClubDataProvider } from './lib/ClubDataContext'
 import { clubId } from './lib/firebase'
 
+// System fonts: no webfont download.
+const SYSTEM_FONTS = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+
 const theme = createTheme({
   primaryColor: 'forest',
   primaryShade: 7,
-  fontFamily: "'Inter', system-ui, sans-serif",
+  fontFamily: SYSTEM_FONTS,
   black: '#384041',
   headings: {
-    fontFamily: "'Inter', system-ui, sans-serif",
+    fontFamily: SYSTEM_FONTS,
     fontWeight: '800',
   },
   defaultRadius: 'lg',

@@ -335,7 +335,7 @@ function ProjectPanel({
   return (
     <Stack gap="lg">
       <BackButton onClick={onBack} label={trail ? trail.name : 'Map'} />
-      {project.photoUrl && <Image src={project.photoUrl} radius="md" h={170} alt="" />}
+      {project.photoUrl && <Image src={project.photoUrl} radius="md" h={170} alt="" loading="lazy" />}
       <div>
         <Group gap={6} mb={4}>
           <Badge variant="light" color="gray" leftSection={<Icon size={14} />}>
@@ -503,7 +503,7 @@ function UpdatesList({
         const project = projects.find((p) => p.id === u.projectId)
         return (
           <Paper key={u.id} withBorder radius="md" p="sm">
-            {u.photoUrl && <Image src={u.photoUrl} radius="sm" h={140} mb="xs" alt="" />}
+            {u.photoUrl && <Image src={u.photoUrl} radius="sm" h={140} mb="xs" alt="" loading="lazy" />}
             <Text size="xs" c="dimmed">
               {new Date(u.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
               {project && onOpenProject && (
