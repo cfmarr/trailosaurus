@@ -108,6 +108,11 @@ function MembershipSettingsForm({ club }: { club: Club }) {
           { value: 'off', label: 'Hide' },
         ]}
       />
+      {mode === 'trailosaurus' && !club.stripeChargesEnabled && (
+        <Alert color="yellow" variant="light">
+          Connect Stripe on the Money tab before the Join button appears on the map.
+        </Alert>
+      )}
       {mode === 'trailosaurus' && (
         <Text size="sm" c="dimmed">
           Members pay by card here. You get the member list with renewal dates, and every membership counts toward the

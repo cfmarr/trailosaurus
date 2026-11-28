@@ -26,7 +26,8 @@ export function MembershipCard({ club }: { club: Club }) {
   const [joining, setJoining] = useState(false)
   const { mode, pitch, tiers, externalUrl } = club.membership
   const host = mode === 'external' ? externalHost(externalUrl) : null
-  const sellsHere = mode === 'trailosaurus' && tiers.length > 0
+  // Without Stripe connected every checkout would fail, so only the emulator can sell before then.
+  const sellsHere = mode === 'trailosaurus' && tiers.length > 0 && (club.stripeChargesEnabled || useEmulators)
   if (!sellsHere && !host) return null
   const joinedThisYear = club.memberCountByYear[String(club.goalYear)] ?? 0
 
