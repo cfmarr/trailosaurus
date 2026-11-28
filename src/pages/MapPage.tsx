@@ -14,6 +14,7 @@ import { pathBounds, pathLengthMiles } from '../lib/geo'
 import { formatCents, formatCentsShort } from '../lib/money'
 import {
   clubRing,
+  clubSources,
   closeRingAmount,
   PRESET_AMOUNTS_CENTS,
   projectRing,
@@ -165,6 +166,7 @@ function HomePanel({
   const { club, projects, trails, updates } = useClubData()
   if (!club) return null
   const totals = clubRing(club)
+  const sources = clubSources(club)
   const urgent = projectsByUrgency(projects).slice(0, 5)
   const supporters = projects.reduce((sum, p) => sum + p.donorCount, 0)
   return (
@@ -193,10 +195,17 @@ function HomePanel({
               {formatCents(totals.raisedCents)}
             </Text>
             <Text size="sm" c="dimmed">
-              of {formatCents(totals.goalCents)} · {supporters.toLocaleString()} gifts
+              of {formatCents(totals.goalCents)}
             </Text>
           </div>
         </Group>
+        {(sources.membershipCents > 0 || sources.otherCents > 0) && (
+          <Stack gap={2} mt="sm" className="num">
+            <SourceLine label={`Trailosaurus · ${supporters.toLocaleString()} gifts`} cents={sources.trailosaurusCents} />
+            {sources.membershipCents > 0 && <SourceLine label="Memberships" cents={sources.membershipCents} />}
+            {sources.otherCents > 0 && <SourceLine label="Other fundraising" cents={sources.otherCents} />}
+          </Stack>
+        )}
       </Paper>
 
       {urgent.length > 0 && (
@@ -539,5 +548,18 @@ function BackButton({ onClick, label }: { onClick: () => void; label: string }) 
     <Button variant="subtle" color="gray" size="compact-sm" leftSection={<IconArrowLeft size={16} />} onClick={onClick} style={{ alignSelf: 'flex-start' }}>
       {label}
     </Button>
+  )
+}
+
+function SourceLine({ label, cents }: { label: string; cents: number }) {
+  return (
+    <Group justify="space-between" gap="xs" wrap="nowrap">
+      <Text size="xs" c="dimmed" truncate>
+        {label}
+      </Text>
+      <Text size="xs" fw={700}>
+        {formatCents(cents)}
+      </Text>
+    </Group>
   )
 }

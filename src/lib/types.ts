@@ -13,6 +13,11 @@ export type ProjectCategory =
 
 export type ProjectStatus = 'funding' | 'funded' | 'complete'
 
+export interface OtherFunds {
+  membershipCents: number
+  otherCents: number
+}
+
 export interface Club {
   id: string
   name: string
@@ -24,6 +29,8 @@ export interface Club {
   yearlyGoalCents: number
   /** Donations received per calendar year, keyed by year ("2026"). Written only by Cloud Functions. */
   raisedByYear: Record<string, number>
+  /** Money raised outside Trailosaurus per year, entered by managers. */
+  otherFundsByYear: Record<string, OtherFunds>
   platformFeeBps: number
   stripeAccountId: string | null
   stripeChargesEnabled: boolean

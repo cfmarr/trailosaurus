@@ -271,6 +271,8 @@ batch.set(clubRef, {
   goalYear: year,
   yearlyGoalCents: 6_000_000,
   raisedByYear: { [String(year)]: raisedThisYear },
+  // Sample numbers for memberships and other fundraising the club enters by hand.
+  otherFundsByYear: { [String(year)]: { membershipCents: 1_450_000, otherCents: 350_000 } },
   platformFeeBps: 500,
   stripeAccountId: null,
   stripeChargesEnabled: false,

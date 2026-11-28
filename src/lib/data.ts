@@ -15,7 +15,7 @@ import { httpsCallable } from 'firebase/functions'
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage'
 import { db, functions, storage } from './firebase'
 import { decodePath, encodePath } from './geo'
-import type { Club, Donation, LngLat, Project, Trail, TrailUpdate } from './types'
+import type { Club, Donation, OtherFunds, LngLat, Project, Trail, TrailUpdate } from './types'
 
 const num = (v: unknown, fallback = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
 const str = (v: unknown, fallback = '') => (typeof v === 'string' ? v : fallback)
@@ -33,6 +33,12 @@ export function toClub(id: string, d: DocumentData): Club {
     goalYear: num(d.goalYear, new Date().getFullYear()),
     yearlyGoalCents: num(d.yearlyGoalCents),
     raisedByYear: (d.raisedByYear as Record<string, number> | undefined) ?? {},
+    otherFundsByYear: Object.fromEntries(
+      Object.entries((d.otherFundsByYear as Record<string, DocumentData> | undefined) ?? {}).map(([year, f]) => [
+        year,
+        { membershipCents: num(f?.membershipCents), otherCents: num(f?.otherCents) },
+      ]),
+    ),
     platformFeeBps: num(d.platformFeeBps, 500),
     stripeAccountId: typeof d.stripeAccountId === 'string' ? d.stripeAccountId : null,
     stripeChargesEnabled: d.stripeChargesEnabled === true,
@@ -195,6 +201,10 @@ export type ClubSettingsInput = Pick<
 
 export async function saveClubSettings(clubId: string, input: ClubSettingsInput) {
   await updateDoc(doc(db, 'clubs', clubId), { ...input })
+}
+
+export async function saveOtherFunds(clubId: string, year: number, funds: OtherFunds) {
+  await updateDoc(doc(db, 'clubs', clubId), { [`otherFundsByYear.${year}`]: funds })
 }
 
 export async function uploadPhoto(clubId: string, file: File): Promise<string> {
