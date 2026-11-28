@@ -147,7 +147,7 @@ function TopBar({ club }: { club: Club }) {
         </div>
       </Group>
       {isManager && (
-        <ActionIcon component={Link} to="/admin" size="xl" radius="xl" variant="white" aria-label="Manage club" style={{ boxShadow: '0 2px 10px rgba(0,0,0,.15)', marginRight: 44 }}>
+        <ActionIcon component={Link} to="/admin" size="xl" radius="xl" variant="white" aria-label="Manage club" className="raised" style={{ marginRight: 44 }}>
           <IconSettings size={22} />
         </ActionIcon>
       )}
@@ -189,7 +189,7 @@ function HomePanel({
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {club.goalYear} club goal
             </Text>
-            <Text fw={800} size="xl" lh={1.2}>
+            <Text fw={800} size="xl" lh={1.2} className="num">
               {formatCents(totals.raisedCents)}
             </Text>
             <Text size="sm" c="dimmed">
@@ -388,13 +388,13 @@ function ProjectPanel({
       {funding ? (
         <Stack gap="xs">
           {closeAmount && (
-            <Button size="lg" color="blaze" leftSection={<IconCheck size={20} />} onClick={() => onGive(closeAmount)}>
+            <Button size="lg" className="cta-donate" leftSection={<IconCheck size={20} />} onClick={() => onGive(closeAmount)}>
               Close the ring · {formatCents(closeAmount, { exact: true })}
             </Button>
           )}
           <SimpleGrid cols={4} spacing="xs">
             {PRESET_AMOUNTS_CENTS.map((cents) => (
-              <Button key={cents} variant="light" color="blaze" size="md" px={0} onClick={() => onGive(cents)}>
+              <Button key={cents} variant="default" className="amount" size="md" px={0} onClick={() => onGive(cents)}>
                 {formatCents(cents)}
               </Button>
             ))}

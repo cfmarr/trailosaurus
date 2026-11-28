@@ -185,7 +185,7 @@ function DonateForm({
         </Alert>
       )}
 
-      <Button size="lg" color="blaze" disabled={!amountValid} loading={submitting} onClick={submit}>
+      <Button size="lg" className="cta-donate" disabled={!amountValid} loading={submitting} onClick={submit}>
         {amountValid ? `Give ${formatCents(amountCents, { exact: true })}` : 'Choose an amount'}
       </Button>
       {amountValid && (
@@ -231,9 +231,17 @@ function ThankYou({
   return (
     <Stack align="center" gap="md" py="md" style={{ position: 'relative' }}>
       <Confetti pieces={ringClosed ? 60 : 30} />
-      <Title order={2} ta="center">
-        {ringClosed ? 'You closed the ring!' : 'Thank you!'}
-      </Title>
+      {ringClosed ? (
+        <div className="retro-moment">
+          <div className="retro-kicker">Ring closed</div>
+          <div className="retro-title num">100% funded</div>
+          <div className="retro-sub">You closed the ring!</div>
+        </div>
+      ) : (
+        <Title order={2} ta="center">
+          Thank you!
+        </Title>
+      )}
       <Text ta="center" c="dimmed">
         Your {formatCents(amountCents, { exact: true })} moved {ringsMoved} rings
         {ringClosed ? ` and fully funded ${project.title}.` : '.'}

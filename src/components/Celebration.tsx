@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 
-const COLORS = ['#f3692d', '#2e9e6b', '#2f80c9', '#f5c518', '#7a4fb3']
+const COLORS = ['#FB7423', '#0B9089', '#7AEDEA', '#B56042', '#573324']
 
 export function Confetti({ pieces = 36 }: { pieces?: number }) {
   const bits = useMemo(

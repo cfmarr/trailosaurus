@@ -7,7 +7,7 @@ import { deleteTrail, saveTrail } from '../../lib/data'
 import { pathBounds, pathLengthMiles } from '../../lib/geo'
 import type { Activity, LngLat, Trail, TrailStatus } from '../../lib/types'
 
-const SWATCHES = ['#c2552d', '#2f7d6d', '#3f6fb5', '#7a4fb3', '#b8860b', '#1f3a2b']
+const SWATCHES = ['#B56042', '#0B9089', '#384041', '#573324', '#FB7423', '#087570']
 
 export function TrailFormModal({ trail, onClose }: { trail: Trail | null; onClose: () => void }) {
   const { club, clubId, trails, projects } = useClubData()
