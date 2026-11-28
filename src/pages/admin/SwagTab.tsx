@@ -10,6 +10,10 @@ import { formatPoints } from '../../lib/points'
 import type { Club, SwagItem, SwagOrder } from '../../lib/types'
 import { PhotoField } from './PhotoField'
 
+// Match the lengths orderSwag accepts, so saved options always validate at checkout.
+const MAX_SIZE = 40
+const MAX_SPOT = 120
+
 const notifyError = (err: unknown) =>
   notifications.show({ message: err instanceof Error ? err.message : 'Save failed', color: 'red' })
 
@@ -91,7 +95,7 @@ function SwagItemModal({ item, nextOrder, onClose }: { item: SwagItem | null; ne
         photoUrl,
         priceCents,
         pointsPrice,
-        sizes: sizes.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 12),
+        sizes: [...new Set(sizes.split(',').map((s) => s.trim().slice(0, MAX_SIZE)).filter(Boolean))].slice(0, 12),
         stock: newStock,
         active,
         sortOrder: item?.sortOrder ?? nextOrder,
@@ -150,7 +154,7 @@ function PickupSpots({ club }: { club: Club }) {
   const [saving, setSaving] = useState(false)
   async function save() {
     setSaving(true)
-    const spots = [...new Set(text.split('\n').map((s) => s.trim()).filter(Boolean))].slice(0, 20)
+    const spots = [...new Set(text.split('\n').map((s) => s.trim().slice(0, MAX_SPOT)).filter(Boolean))].slice(0, 20)
     await saveSwagPickupSpots(club.id, spots).then(
       () => notifications.show({ message: 'Pickup spots saved', color: 'forest' }),
       notifyError,
