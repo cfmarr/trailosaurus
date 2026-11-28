@@ -37,5 +37,6 @@ describe('membersCsv', () => {
     const csv = membersCsv([member({ name: 'Lee, "Trail" Boss', email: '=HYPERLINK("x")' })], now)
     expect(csv).toContain('"Lee, ""Trail"" Boss"')
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`)
+    expect(membersCsv([member({ name: 'Pat\r=1+1' })], now)).toContain('"Pat\r=1+1"')
   })
 })

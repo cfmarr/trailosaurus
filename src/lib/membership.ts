@@ -14,7 +14,7 @@ function csvCell(value: string | number): string {
   const s = String(value)
   // Leading =, +, - or @ would run as a formula in Excel and Sheets.
   const safe = /^[=+\-@]/.test(s) ? `'${s}` : s
-  return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
 }
 
 export function membersCsv(members: Member[], now = Date.now()): string {
