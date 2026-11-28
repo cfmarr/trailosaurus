@@ -4,7 +4,6 @@
   --terra: #b56042;
   --coral: #fb7423;
   --jade: #0b9089;
-  --aqua: #7aedea;
   --charcoal: #384041;
   --paper: #efe5db;
   --ink: var(--charcoal);
@@ -41,17 +40,15 @@ body {
 }
 
 .wordmark {
-  font-family: 'Orbitron', sans-serif;
   font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: -0.02em;
   color: var(--brown);
 }
 
 .num {
-  font-family: 'Orbitron', 'Inter', sans-serif;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--brown);
 }
 
 h1,
@@ -109,12 +106,16 @@ h4 {
   font-weight: 700;
 }
 
-/* Retro sunset donate button. Dark text keeps it AA on coral. */
+/* Primary action: a raised coral key. Dark text keeps it AA on coral. */
 .cta-donate {
   border: 0;
   color: #2a1207 !important;
-  background: linear-gradient(135deg, #ff9a4d, var(--coral) 55%, var(--terra)) !important;
-  box-shadow: var(--raised-sm), 0 0 16px rgba(251, 116, 35, 0.35);
+  background: var(--coral) !important;
+  box-shadow: var(--raised-sm);
+}
+
+.cta-donate:active {
+  box-shadow: inset 3px 3px 7px rgba(87, 51, 36, 0.35), inset -3px -3px 7px rgba(255, 200, 160, 0.6);
 }
 
 .cta-donate:disabled,
@@ -124,49 +125,32 @@ h4 {
   box-shadow: var(--inset);
 }
 
-.retro-moment {
-  position: relative;
-  overflow: hidden;
+.closed-moment {
   width: 100%;
-  padding: 18px 18px 56px;
+  padding: 18px;
   border-radius: 20px;
   text-align: center;
-  color: #e9fdfc;
-  background: linear-gradient(180deg, var(--charcoal), #1f2627);
+  background: var(--paper);
+  box-shadow: var(--inset);
 }
 
-.retro-moment::after {
-  content: '';
-  position: absolute;
-  left: -10%;
-  right: -10%;
-  bottom: -40px;
-  height: 110px;
-  background:
-    repeating-linear-gradient(90deg, rgba(122, 237, 234, 0.35) 0 1px, transparent 1px 40px),
-    repeating-linear-gradient(0deg, rgba(122, 237, 234, 0.35) 0 1px, transparent 1px 20px);
-  transform: perspective(200px) rotateX(55deg);
-}
-
-.retro-kicker {
+.closed-kicker {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--aqua);
+  color: var(--terra);
 }
 
-.retro-title {
+.closed-title {
   font-size: 30px;
-  text-transform: uppercase;
-  color: var(--aqua);
-  text-shadow: 0 0 10px rgba(122, 237, 234, 0.8);
+  color: var(--jade);
   margin: 4px 0;
 }
 
-.retro-sub {
+.closed-sub {
   font-size: 14px;
-  opacity: 0.85;
+  color: var(--brown);
 }
 
 .map-root {
@@ -197,7 +181,7 @@ h4 {
 
 .pin[data-selected='true'] {
   transform: scale(1.25);
-  box-shadow: 0 0 0 3px var(--paper), 0 0 14px rgba(122, 237, 234, 0.9);
+  box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--jade), var(--raised);
 }
 
 .pin-inner {

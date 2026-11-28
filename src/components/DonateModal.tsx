@@ -232,10 +232,10 @@ function ThankYou({
     <Stack align="center" gap="md" py="md" style={{ position: 'relative' }}>
       <Confetti pieces={ringClosed ? 60 : 30} />
       {ringClosed ? (
-        <div className="retro-moment">
-          <div className="retro-kicker">Ring closed</div>
-          <div className="retro-title num">100% funded</div>
-          <div className="retro-sub">You closed the ring!</div>
+        <div className="closed-moment">
+          <div className="closed-kicker">Ring closed</div>
+          <div className="closed-title num">100% funded</div>
+          <div className="closed-sub">You closed the ring!</div>
         </div>
       ) : (
         <Title order={2} ta="center">
