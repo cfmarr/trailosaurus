@@ -251,6 +251,37 @@ const updates = [
 const year = new Date(now).getFullYear()
 const raisedThisYear = projects.reduce((sum, p) => sum + p.raisedCents, 0)
 
+// Sample members, including some due to renew and one lapsed, to show the admin list.
+const tierPrice = { individual: [3_500, 'Individual'], family: [6_000, 'Family'], builder: [15_000, 'Trail Builder'] }
+const members = [
+  ['Avery Sample', 'individual', 20],
+  ['Jordan Sample', 'family', 45],
+  ['Riley Sample', 'builder', 90],
+  ['Casey Sample', 'individual', 120],
+  ['Morgan Sample', 'family', 340],
+  ['Quinn Sample', 'individual', 352],
+  ['Drew Sample', 'individual', 380],
+].map(([name, tierId, daysAgo], i) => {
+  const [amountCents, tierName] = tierPrice[tierId]
+  const createdAt = now - daysAgo * day
+  return {
+    id: `sample-member-${i + 1}`,
+    clubId: CLUB_ID,
+    tierId,
+    tierName,
+    amountCents,
+    feeCents: Math.round(amountCents * 0.05),
+    name,
+    email: `${name.split(' ')[0].toLowerCase()}@example.com`,
+    mode: 'fake',
+    createdAt,
+    expiresAt: createdAt + 365 * day,
+  }
+})
+// Only this year's sign-ups count toward this year's ring.
+const joinedThisYear = members.filter((m) => new Date(m.createdAt).getFullYear() === year)
+const membershipCents = joinedThisYear.reduce((sum, m) => sum + m.amountCents, 0)
+
 async function ensureManager() {
   try {
     return await auth.getUserByEmail(MANAGER.email)
@@ -272,7 +303,19 @@ batch.set(clubRef, {
   yearlyGoalCents: 6_000_000,
   raisedByYear: { [String(year)]: raisedThisYear },
   // Sample numbers for memberships and other fundraising the club enters by hand.
-  otherFundsByYear: { [String(year)]: { membershipCents: 1_450_000, otherCents: 350_000 } },
+  otherFundsByYear: { [String(year)]: { membershipCents: 1_200_000, otherCents: 350_000 } },
+  membership: {
+    mode: 'trailosaurus',
+    externalUrl: '',
+    pitch: 'Members fund the tools, materials and volunteer build days that keep Poto, Crooked Lake and Silver Lake riding well.',
+    tiers: [
+      { id: 'individual', name: 'Individual', priceCents: 3_500, description: '' },
+      { id: 'family', name: 'Family', priceCents: 6_000, description: 'Everyone in your household' },
+      { id: 'builder', name: 'Trail Builder', priceCents: 15_000, description: 'Includes a POTOMBA trail crew shirt' },
+    ],
+  },
+  membershipsByYear: { [String(year)]: membershipCents },
+  memberCountByYear: { [String(year)]: joinedThisYear.length },
   platformFeeBps: 500,
   stripeAccountId: null,
   stripeChargesEnabled: false,
@@ -287,6 +330,7 @@ projects.forEach(({ id, ...project }, i) =>
     ...project,
   }),
 )
+for (const { id, ...member } of members) batch.set(clubRef.collection('members').doc(id), member)
 for (const { id, ...update } of updates)
   batch.set(clubRef.collection('updates').doc(id), { clubId: CLUB_ID, photoUrl: null, ...update })
 await batch.commit()

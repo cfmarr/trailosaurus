@@ -15,12 +15,40 @@ import { httpsCallable } from 'firebase/functions'
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage'
 import { db, functions, storage } from './firebase'
 import { decodePath, encodePath } from './geo'
-import type { Club, Donation, OtherFunds, LngLat, Project, Trail, TrailUpdate } from './types'
+import type {
+  Club,
+  Donation,
+  LngLat,
+  Member,
+  MembershipSettings,
+  MembershipTier,
+  OtherFunds,
+  Project,
+  Trail,
+  TrailUpdate,
+} from './types'
 
 const num = (v: unknown, fallback = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
 const str = (v: unknown, fallback = '') => (typeof v === 'string' ? v : fallback)
 const lngLat = (v: unknown, fallback: LngLat = [0, 0]): LngLat =>
   Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === 'number') ? [v[0], v[1]] : fallback
+
+const numMap = (v: unknown): Record<string, number> =>
+  v && typeof v === 'object'
+    ? Object.fromEntries(Object.entries(v).filter((e): e is [string, number] => typeof e[1] === 'number'))
+    : {}
+
+function toMembershipSettings(d: DocumentData | undefined): MembershipSettings {
+  const mode = d?.mode === 'external' || d?.mode === 'trailosaurus' ? d.mode : 'off'
+  const tiers: MembershipTier[] = Array.isArray(d?.tiers)
+    ? d.tiers.flatMap((t: DocumentData) =>
+        t && typeof t.id === 'string'
+          ? [{ id: t.id, name: str(t.name, 'Member'), priceCents: num(t.priceCents), description: str(t.description) }]
+          : [],
+      )
+    : []
+  return { mode, externalUrl: str(d?.externalUrl), pitch: str(d?.pitch), tiers }
+}
 
 export function toClub(id: string, d: DocumentData): Club {
   return {
@@ -39,6 +67,9 @@ export function toClub(id: string, d: DocumentData): Club {
         { membershipCents: num(f?.membershipCents), otherCents: num(f?.otherCents) },
       ]),
     ),
+    membership: toMembershipSettings(d.membership),
+    membershipsByYear: numMap(d.membershipsByYear),
+    memberCountByYear: numMap(d.memberCountByYear),
     platformFeeBps: num(d.platformFeeBps, 500),
     stripeAccountId: typeof d.stripeAccountId === 'string' ? d.stripeAccountId : null,
     stripeChargesEnabled: d.stripeChargesEnabled === true,
@@ -105,6 +136,22 @@ function toDonation(id: string, d: DocumentData): Donation {
   }
 }
 
+function toMember(id: string, d: DocumentData): Member {
+  return {
+    id,
+    clubId: str(d.clubId),
+    tierId: str(d.tierId),
+    tierName: str(d.tierName),
+    amountCents: num(d.amountCents),
+    feeCents: num(d.feeCents),
+    name: str(d.name),
+    email: str(d.email),
+    mode: d.mode === 'stripe' ? 'stripe' : 'fake',
+    createdAt: num(d.createdAt),
+    expiresAt: num(d.expiresAt),
+  }
+}
+
 type OnError = (err: Error) => void
 
 export function subscribeClub(clubId: string, cb: (club: Club | null) => void, onError: OnError) {
@@ -149,6 +196,14 @@ export function subscribeDonations(clubId: string, cb: (donations: Donation[]) =
   return onSnapshot(
     query(collection(db, 'clubs', clubId, 'donations'), orderBy('createdAt', 'desc'), limit(100)),
     (snap) => cb(snap.docs.map((d) => toDonation(d.id, d.data()))),
+    onError,
+  )
+}
+
+export function subscribeMembers(clubId: string, cb: (members: Member[]) => void, onError: OnError) {
+  return onSnapshot(
+    query(collection(db, 'clubs', clubId, 'members'), orderBy('createdAt', 'desc'), limit(1000)),
+    (snap) => cb(snap.docs.map((d) => toMember(d.id, d.data()))),
     onError,
   )
 }
@@ -207,6 +262,10 @@ export async function saveOtherFunds(clubId: string, year: number, funds: OtherF
   await updateDoc(doc(db, 'clubs', clubId), { [`otherFundsByYear.${year}`]: funds })
 }
 
+export async function saveMembershipSettings(clubId: string, settings: MembershipSettings) {
+  await updateDoc(doc(db, 'clubs', clubId), { membership: settings })
+}
+
 export async function uploadPhoto(clubId: string, file: File): Promise<string> {
   const safeName = file.name.replace(/[^\w.-]+/g, '-').slice(-60)
   const photoRef = ref(storage, `clubs/${clubId}/photos/${Date.now()}-${safeName}`)
@@ -236,4 +295,18 @@ export async function connectStripe(clubId: string): Promise<{ connected: boolea
     'connectStripe',
   )
   return (await call({ clubId })).data
+}
+
+export interface MembershipRequest {
+  clubId: string
+  tierId: string
+  name: string
+  email: string
+}
+
+export type MembershipResult = { mode: 'fake'; expiresAt: number } | { mode: 'stripe'; url: string }
+
+export async function startMembership(request: MembershipRequest): Promise<MembershipResult> {
+  const call = httpsCallable<MembershipRequest, MembershipResult>(functions, 'startMembership')
+  return (await call(request)).data
 }
