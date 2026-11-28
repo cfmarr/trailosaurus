@@ -176,6 +176,8 @@ export interface SwagOrder {
   pickupSpot: string
   supporterUid: string | null
   status: SwagOrderStatus
+  /** Paid after the last one sold; the club restocks or refunds. */
+  oversold: boolean
   mode: 'fake' | 'stripe' | 'points'
   createdAt: number
 }

@@ -488,14 +488,17 @@ async function recordSwagOrder(
     const [club, item, existing] = await Promise.all([tx.get(clubRef), tx.get(itemRef), tx.get(orderRef)])
     if (existing.exists) return
     if (!club.exists) throw new HttpsError('not-found', 'Club not found.')
+    // Someone else may have taken the last one while this buyer was in Checkout; flag it for the club.
+    const oversold = !item.exists || ((item.get('stock') as number) ?? 0) < 1
     tx.set(orderRef, {
       ...input,
       feeCents: feeCents ?? feeFor(input.amountCents, club),
       status: 'ready',
+      oversold,
       mode,
       createdAt: Date.now(),
     })
-    if (item.exists) tx.update(itemRef, { stock: FieldValue.increment(-1) })
+    if (!oversold) tx.update(itemRef, { stock: FieldValue.increment(-1) })
   })
 }
 

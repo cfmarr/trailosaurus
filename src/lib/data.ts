@@ -199,6 +199,7 @@ function toSwagOrder(id: string, d: DocumentData): SwagOrder {
     pickupSpot: str(d.pickupSpot),
     supporterUid: typeof d.supporterUid === 'string' ? d.supporterUid : null,
     status: d.status === 'picked_up' ? 'picked_up' : 'ready',
+    oversold: d.oversold === true,
     mode: d.mode === 'stripe' || d.mode === 'points' ? d.mode : 'fake',
     createdAt: num(d.createdAt),
   }

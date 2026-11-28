@@ -220,6 +220,11 @@ function Orders() {
                 <Table.Tr key={o.id}>
                   <Table.Td>
                     <Text size="sm">{o.size ? `${o.itemName} (${o.size})` : o.itemName}</Text>
+                    {o.oversold && (
+                      <Badge color="red" variant="light" size="xs">
+                        Sold out: restock or refund
+                      </Badge>
+                    )}
                     <Text size="xs" c="dimmed">
                       {new Date(o.createdAt).toLocaleDateString()}
                     </Text>
