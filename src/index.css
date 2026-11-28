@@ -362,3 +362,11 @@ h4 {
   outline: 2px solid var(--aqua);
   outline-offset: 2px;
 }
+
+.swag-placeholder {
+  display: grid;
+  place-items: center;
+  border-radius: var(--mantine-radius-sm);
+  background: rgba(122, 237, 234, 0.08);
+  color: var(--aqua);
+}

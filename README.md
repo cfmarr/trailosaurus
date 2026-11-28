@@ -29,14 +29,16 @@ npm run dev              # http://localhost:5173
 
 Donations use fake payments in the emulators (`PAYMENTS_MODE=fake` in
 `functions/.env.demo-trailosaurus`). Managers sign in at `/sign-in`; the seeded demo manager is
-`manager@potomba.test` / `trailosaurus`.
+`manager@potomba.test` / `trailosaurus`. The seeded trail user (points and Swag bag) is `rider@potomba.test` / `trailosaurus`;
+the emulator also shows an "Open the link (demo)" button for email-link sign-in.
 
 ## Production payments
 
 Set `PAYMENTS_MODE=stripe` and `APP_URL`, add the `STRIPE_SECRET_KEY` and
 `STRIPE_WEBHOOK_SECRET` secrets, and point a Stripe webhook for `checkout.session.completed` and
 `checkout.session.async_payment_succeeded` (delayed payment methods settle later) at
-`/stripe/webhook`. Club managers connect a Stripe Express account from **Admin > Money**.
+`/stripe/webhook`. Club managers connect a Stripe Express account from **Admin > Money**. Email-link sign-in for trail users needs
+the app's domain under Firebase Auth's authorized domains.
 
 ## Checks
 

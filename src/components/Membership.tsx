@@ -2,10 +2,12 @@ import { Alert, Button, Chip, Group, Modal, Paper, Stack, Text, TextInput, Title
 import { useMediaQuery } from '@mantine/hooks'
 import { IconExternalLink, IconIdBadge2, IconInfoCircle } from '@tabler/icons-react'
 import { useState } from 'react'
+import { useAuth } from '../auth/AuthContext'
 import { useClubData } from '../lib/ClubDataContext'
 import { startMembership } from '../lib/data'
 import { useEmulators } from '../lib/firebase'
 import { formatCents, platformFeeCents } from '../lib/money'
+import { formatPoints, pointsFor } from '../lib/points'
 import { clubRing, ringProgress } from '../lib/rings'
 import type { Club, MembershipTier } from '../lib/types'
 import { Confetti } from './Celebration'
@@ -107,8 +109,9 @@ function JoinModal({ club, onClose }: { club: Club; onClose: () => void }) {
 function JoinForm({ club, onDone }: { club: Club; onDone: (r: { tier: MembershipTier; expiresAt: number }) => void }) {
   const { tiers } = club.membership
   const [tierId, setTierId] = useState(tiers[0]?.id ?? '')
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
+  const { user, supporter } = useAuth()
+  const [name, setName] = useState(supporter?.name || user?.displayName || '')
+  const [email, setEmail] = useState(user?.email ?? '')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const tier = tiers.find((t) => t.id === tierId)
@@ -177,6 +180,7 @@ function JoinForm({ club, onDone }: { club: Club; onDone: (r: { tier: Membership
           {club.shortName} receives{' '}
           {formatCents(tier.priceCents - platformFeeCents(tier.priceCents, club.platformFeeBps), { exact: true })}.{' '}
           {club.platformFeeBps / 100}% keeps Trailosaurus running.
+          {user?.emailVerified && ` You'll earn ${formatPoints(pointsFor(tier.priceCents))}.`}
         </Text>
       )}
     </Stack>

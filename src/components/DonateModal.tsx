@@ -13,9 +13,12 @@ import {
 import { useMediaQuery } from '@mantine/hooks'
 import { IconInfoCircle, IconShare } from '@tabler/icons-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
 import { useClubData } from '../lib/ClubDataContext'
 import { startDonation } from '../lib/data'
 import { useEmulators } from '../lib/firebase'
+import { formatPoints, pointsFor } from '../lib/points'
 import { formatCents, MAX_DONATION_CENTS, MIN_DONATION_CENTS, parseDollars, platformFeeCents } from '../lib/money'
 import {
   clubRing,
@@ -79,8 +82,9 @@ function DonateForm({
   const [custom, setCustom] = useState(
     initialAmountCents !== null && !initialIsPreset ? String(initialAmountCents / 100) : '',
   )
-  const [donorName, setDonorName] = useState('')
-  const [donorEmail, setDonorEmail] = useState('')
+  const { user, supporter } = useAuth()
+  const [donorName, setDonorName] = useState(supporter?.name || user?.displayName || '')
+  const [donorEmail, setDonorEmail] = useState(user?.email ?? '')
   const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -192,6 +196,20 @@ function DonateForm({
         <Text size="xs" c="dimmed" ta="center">
           {club?.shortName ?? 'The club'} receives {formatCents(clubGets, { exact: true })}.{' '}
           {feeBps / 100}% keeps Trailosaurus running.
+        </Text>
+      )}
+      {amountValid && pointsFor(amountCents) > 0 && (
+        <Text size="xs" c="dimmed" ta="center">
+          {user?.emailVerified ? (
+            `You'll earn ${formatPoints(pointsFor(amountCents))} for the Swag bag.`
+          ) : (
+            <>
+              <Text span size="xs" component={Link} to="/account" c="forest.3">
+                Sign in
+              </Text>{' '}
+              to earn {formatPoints(pointsFor(amountCents))} for the Swag bag.
+            </>
+          )}
         </Text>
       )}
     </Stack>

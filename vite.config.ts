@@ -5,6 +5,7 @@ const emulatorProxy = {
   '/identitytoolkit.googleapis.com': 'http://127.0.0.1:9099',
   '/securetoken.googleapis.com': 'http://127.0.0.1:9099',
   '/emulator/auth': 'http://127.0.0.1:9099',
+  '/emulator/v1': 'http://127.0.0.1:9099',
   '/google.firestore.v1.Firestore': 'http://127.0.0.1:8080',
   '/v0/b': 'http://127.0.0.1:9199',
   '/__functions': {

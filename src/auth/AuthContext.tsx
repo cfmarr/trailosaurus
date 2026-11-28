@@ -3,11 +3,15 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { doc, getDoc } from 'firebase/firestore'
 import { auth, db } from '../lib/firebase'
 import { useClubData } from '../lib/ClubDataContext'
+import { subscribeSupporter, syncSupporter } from '../lib/data'
+import type { Supporter } from '../lib/types'
 
 interface AuthState {
   user: User | null
   loading: boolean
   isManager: boolean
+  /** Points record for the signed-in user with this club. */
+  supporter: Supporter | null
   signOut: () => Promise<void>
 }
 
@@ -33,11 +37,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [clubId, email, key])
 
+  const uid = email ? user?.uid : undefined
+  const [supporter, setSupporter] = useState<{ key: string; value: Supporter | null } | null>(null)
+  useEffect(() => {
+    if (!uid) return
+    const supporterKey = `${clubId}/${uid}`
+    // Claims gifts made earlier with this email; the subscription below picks up the new totals.
+    syncSupporter(clubId).catch(() => undefined)
+    return subscribeSupporter(clubId, uid, (value) => setSupporter({ key: supporterKey, value }), () => undefined)
+  }, [clubId, uid])
+
   const isManager = Boolean(email && managerOf?.key === key && managerOf.isManager)
   const value: AuthState = {
     user: user ?? null,
     loading: user === undefined || Boolean(email && managerOf?.key !== key),
     isManager,
+    supporter: uid && supporter?.key === `${clubId}/${uid}` ? supporter.value : null,
     signOut: () => fbSignOut(auth),
   }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

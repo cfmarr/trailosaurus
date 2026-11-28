@@ -7,6 +7,7 @@ import MapPage from "./pages/MapPage";
 // Manager-only screens load on demand so donors never download them.
 const AdminPage = lazy(() => import("./pages/admin/AdminPage"));
 const SignInPage = lazy(() => import("./pages/SignInPage"));
+const AccountPage = lazy(() => import("./pages/AccountPage"));
 
 export default function App() {
   const { club, loading, error } = useClubData();
@@ -44,6 +45,14 @@ export default function App() {
         element={
           <Suspense fallback={<Loading />}>
             <SignInPage />
+          </Suspense>
+        }
+      />
+      <Route
+        path="/account"
+        element={
+          <Suspense fallback={<Loading />}>
+            <AccountPage />
           </Suspense>
         }
       />
