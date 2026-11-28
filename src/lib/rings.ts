@@ -39,13 +39,17 @@ export interface ClubSources {
   otherCents: number
 }
 
-/** Where this goal year's money came from: gifts here plus what the club entered for memberships and other fundraising. */
+/**
+ * Where this goal year's money came from: gifts here, memberships and other fundraising.
+ * Memberships sold here always count; ones the club enters by hand count unless it sells on Trailosaurus.
+ */
 export function clubSources(club: Club): ClubSources {
   const year = String(club.goalYear)
   const other = club.otherFundsByYear[year]
   return {
     trailosaurusCents: club.raisedByYear[year] ?? 0,
-    membershipCents: other?.membershipCents ?? 0,
+    membershipCents:
+      (club.membershipsByYear[year] ?? 0) + (club.membership.mode === 'trailosaurus' ? 0 : (other?.membershipCents ?? 0)),
     otherCents: other?.otherCents ?? 0,
   }
 }

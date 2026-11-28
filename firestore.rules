@@ -8,6 +8,11 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/clubs/$(clubId)/managers/$(request.auth.token.email));
     }
 
+    function validMembership() {
+      let m = request.resource.data.get('membership', null);
+      return m == null || (m.mode in ['off', 'external', 'trailosaurus'] && m.tiers is list && m.tiers.size() <= 6);
+    }
+
     function unchanged(fields) {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
@@ -16,7 +21,8 @@ service cloud.firestore {
       allow read: if true;
       // Money, payout and access fields are only written by Cloud Functions or the console.
       allow update: if isManager(clubId)
-        && unchanged(['raisedByYear', 'platformFeeBps', 'stripeAccountId', 'stripeChargesEnabled']);
+        && unchanged(['raisedByYear', 'membershipsByYear', 'memberCountByYear', 'platformFeeBps', 'stripeAccountId', 'stripeChargesEnabled'])
+        && validMembership();
 
       // Manager access is keyed by email; each person can only check their own entry.
       match /managers/{email} {
@@ -40,6 +46,12 @@ service cloud.firestore {
       match /updates/{updateId} {
         allow read: if true;
         allow write: if isManager(clubId);
+      }
+
+      // Member names and emails are private to managers; only Cloud Functions write them.
+      match /members/{memberId} {
+        allow read: if isManager(clubId);
+        allow write: if false;
       }
 
       match /donations/{donationId} {

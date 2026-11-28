@@ -17,6 +17,8 @@ const stripeWebhookSecret = defineSecret('STRIPE_WEBHOOK_SECRET')
 const MIN_DONATION_CENTS = 100
 const MAX_DONATION_CENTS = 1_000_000
 const DEFAULT_FEE_BPS = 500
+const MEMBERSHIP_MS = 365 * 86_400_000
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 interface DonationInput {
   clubId: string
@@ -52,7 +54,7 @@ function parseDonationInput(data: unknown): DonationInput {
   const projectId = cleanText(d.projectId, 100)
   if (!clubId || !projectId) throw new HttpsError('invalid-argument', 'Missing project.')
   const donorEmail = cleanText(d.donorEmail, 200)
-  if (donorEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(donorEmail)) {
+  if (donorEmail && !EMAIL_RE.test(donorEmail)) {
     throw new HttpsError('invalid-argument', 'That email address does not look right.')
   }
   return {
@@ -117,6 +119,136 @@ async function recordDonation(
     return { ringClosed }
   })
 }
+
+interface MembershipInput {
+  clubId: string
+  tierId: string
+  name: string
+  email: string
+}
+
+interface MembershipRecord extends MembershipInput {
+  tierName: string
+  amountCents: number
+}
+
+function parseMembershipInput(data: unknown): MembershipInput {
+  const d = (data ?? {}) as Record<string, unknown>
+  const clubId = cleanText(d.clubId, 100)
+  const tierId = cleanText(d.tierId, 40)
+  if (!clubId || !tierId) throw new HttpsError('invalid-argument', 'Pick a membership.')
+  const name = cleanText(d.name, 80)
+  if (!name) throw new HttpsError('invalid-argument', 'Members need a name.')
+  const email = cleanText(d.email, 200)
+  if (!EMAIL_RE.test(email)) throw new HttpsError('invalid-argument', 'That email address does not look right.')
+  return { clubId, tierId, name, email }
+}
+
+/** The price always comes from the club's saved tiers, never from the caller. */
+function findTier(club: DocumentSnapshot, tierId: string): { name: string; priceCents: number } {
+  if (club.get('membership.mode') !== 'trailosaurus') {
+    throw new HttpsError('failed-precondition', 'This club does not sell memberships here.')
+  }
+  const tiers = club.get('membership.tiers') as { id?: unknown; name?: unknown; priceCents?: unknown }[] | undefined
+  const tier = (Array.isArray(tiers) ? tiers : []).find((t) => t?.id === tierId)
+  const priceCents = tier?.priceCents
+  if (
+    !tier ||
+    typeof priceCents !== 'number' ||
+    !Number.isInteger(priceCents) ||
+    priceCents < MIN_DONATION_CENTS ||
+    priceCents > MAX_DONATION_CENTS
+  ) {
+    throw new HttpsError('not-found', 'That membership is no longer offered.')
+  }
+  return { name: typeof tier.name === 'string' ? tier.name : 'Member', priceCents }
+}
+
+/** Records a year of membership and adds it to the club's totals. Idempotent on memberId. */
+async function recordMembership(
+  memberId: string,
+  input: MembershipRecord,
+  mode: 'fake' | 'stripe',
+  feeCents?: number,
+): Promise<{ expiresAt: number }> {
+  const clubRef = db.doc(`clubs/${input.clubId}`)
+  const memberRef = clubRef.collection('members').doc(memberId)
+  return db.runTransaction(async (tx: Transaction) => {
+    const [club, existing] = await Promise.all([tx.get(clubRef), tx.get(memberRef)])
+    if (existing.exists) return { expiresAt: existing.get('expiresAt') as number }
+    if (!club.exists) throw new HttpsError('not-found', 'Club not found.')
+    const now = Date.now()
+    const expiresAt = now + MEMBERSHIP_MS
+    const year = new Date(now).getFullYear()
+    tx.set(memberRef, {
+      ...input,
+      feeCents: feeCents ?? feeFor(input.amountCents, club),
+      mode,
+      createdAt: now,
+      expiresAt,
+    })
+    tx.update(clubRef, {
+      [`membershipsByYear.${year}`]: FieldValue.increment(input.amountCents),
+      [`memberCountByYear.${year}`]: FieldValue.increment(1),
+    })
+    return { expiresAt }
+  })
+}
+
+/** Starts a membership purchase, the same way as startDonation. */
+export const startMembership = onCall({ secrets: [stripeSecretKey] }, async (request) => {
+  const input = parseMembershipInput(request.data)
+  const club = await db.doc(`clubs/${input.clubId}`).get()
+  if (!club.exists) throw new HttpsError('not-found', 'Club not found.')
+  const tier = findTier(club, input.tierId)
+  const record: MembershipRecord = { ...input, tierName: tier.name, amountCents: tier.priceCents }
+
+  if (paymentsMode.value() !== 'stripe') {
+    if (process.env.FUNCTIONS_EMULATOR !== 'true') {
+      throw new HttpsError('failed-precondition', 'Memberships are not enabled yet.')
+    }
+    const { expiresAt } = await recordMembership(club.ref.collection('members').doc().id, record, 'fake')
+    return { mode: 'fake' as const, expiresAt }
+  }
+
+  const accountId = club.get('stripeAccountId') as string | null
+  if (!accountId || !club.get('stripeChargesEnabled')) {
+    throw new HttpsError('failed-precondition', 'This club is not accepting payments yet.')
+  }
+  const feeCents = feeFor(tier.priceCents, club)
+  const session = await stripeClient().checkout.sessions.create({
+    mode: 'payment',
+    customer_email: input.email,
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: 'usd',
+          unit_amount: tier.priceCents,
+          product_data: {
+            name: `${club.get('name') as string}: ${tier.name} membership`,
+            description: 'One year of membership',
+          },
+        },
+      },
+    ],
+    payment_intent_data: {
+      application_fee_amount: feeCents,
+      transfer_data: { destination: accountId },
+    },
+    metadata: {
+      kind: 'membership',
+      clubId: input.clubId,
+      tierId: input.tierId,
+      tierName: tier.name,
+      memberName: input.name,
+      feeCents: String(feeCents),
+    },
+    success_url: `${appUrl.value()}/?joined={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${appUrl.value()}/`,
+  })
+  return { mode: 'stripe' as const, url: session.url }
+})
 
 /**
  * Starts a donation. In fake mode it is recorded immediately; in Stripe mode the
@@ -202,7 +334,21 @@ export const stripeWebhook = onRequest(
     if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
       const session = event.data.object
       const meta = session.metadata ?? {}
-      if (session.payment_status === 'paid' && meta.clubId && meta.projectId) {
+      if (session.payment_status === 'paid' && meta.kind === 'membership' && meta.clubId && meta.tierId) {
+        await recordMembership(
+          session.id,
+          {
+            clubId: meta.clubId,
+            tierId: meta.tierId,
+            tierName: meta.tierName ?? '',
+            name: meta.memberName ?? '',
+            email: session.customer_details?.email ?? '',
+            amountCents: session.amount_total ?? 0,
+          },
+          'stripe',
+          meta.feeCents ? Number(meta.feeCents) : undefined,
+        )
+      } else if (session.payment_status === 'paid' && meta.clubId && meta.projectId) {
         await recordDonation(
           session.id,
           {

@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { categoryIcon, CATEGORIES } from '../components/categories'
 import { DonateModal } from '../components/DonateModal'
+import { MembershipCard } from '../components/Membership'
 import { RingLegend } from '../components/RingLegend'
 import { RING_COLORS, Rings } from '../components/Rings'
 import { TrailMap } from '../components/TrailMap'
@@ -40,8 +41,8 @@ export default function MapPage() {
   const project = projects.find((p) => p.id === projectId) ?? null
   const trail = trails.find((t) => t.id === (trailId ?? project?.trailId)) ?? null
 
-  // Stripe Checkout returns here with ?donated=<session id>; the webhook records the gift.
-  const returnedFromCheckout = searchParams.has('donated')
+  // Stripe Checkout returns with ?donated= or ?joined=<session id>; the webhook records the payment.
+  const returnedFromCheckout = searchParams.has('donated') ? 'donated' : searchParams.has('joined') ? 'joined' : null
   useEffect(() => {
     if (!returnedFromCheckout) return
     const id = setTimeout(() => setSearchParams({}, { replace: true }), 6000)
@@ -95,9 +96,11 @@ export default function MapPage() {
         <div className="panel-scroll" key={project?.id ?? trail?.id ?? 'home'}>
           {returnedFromCheckout && (
             <Paper withBorder p="sm" radius="md" mb="md" bg="forest.9">
-              <Text fw={700}>Thank you for chipping in!</Text>
+              <Text fw={700}>{returnedFromCheckout === 'joined' ? 'Welcome, new member!' : 'Thank you for chipping in!'}</Text>
               <Text size="sm" c="dimmed">
-                Your gift will show up on the rings in a moment.
+                {returnedFromCheckout === 'joined'
+                  ? 'Your membership will show up on the club ring in a moment.'
+                  : 'Your gift will show up on the rings in a moment.'}
               </Text>
             </Paper>
           )}
@@ -225,6 +228,8 @@ function HomePanel({
       </Stack>
 
       <UpdatesList updates={updates.slice(0, 4)} projects={projects} onOpenProject={onOpenProject} />
+
+      <MembershipCard club={club} />
     </Stack>
   )
 }

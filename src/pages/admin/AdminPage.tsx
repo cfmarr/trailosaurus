@@ -12,6 +12,7 @@ import { pathLengthMiles } from '../../lib/geo'
 import { formatCents } from '../../lib/money'
 import { clubRing, clubSources, projectRing, ringProgress, trailRing } from '../../lib/rings'
 import type { Club, Donation, Project, Trail, TrailUpdate } from '../../lib/types'
+import { MembersTab } from './MembersTab'
 import { ProjectFormModal } from './ProjectFormModal'
 import { TrailFormModal } from './TrailFormModal'
 import { UpdateFormModal } from './UpdateFormModal'
@@ -56,6 +57,7 @@ export default function AdminPage() {
           <Tabs.Tab value="projects">Projects</Tabs.Tab>
           <Tabs.Tab value="trails">Trails</Tabs.Tab>
           <Tabs.Tab value="news">News</Tabs.Tab>
+          <Tabs.Tab value="members">Members</Tabs.Tab>
           <Tabs.Tab value="money">Money</Tabs.Tab>
           <Tabs.Tab value="club">Club</Tabs.Tab>
         </Tabs.List>
@@ -67,6 +69,9 @@ export default function AdminPage() {
         </Tabs.Panel>
         <Tabs.Panel value="news">
           <NewsTab />
+        </Tabs.Panel>
+        <Tabs.Panel value="members">
+          <MembersTab club={club} />
         </Tabs.Panel>
         <Tabs.Panel value="money">
           <MoneyTab club={club} />
@@ -314,12 +319,8 @@ function ClubTab({ club }: { club: Club }) {
   const [goal, setGoal] = useState<number | string>(club.yearlyGoalCents / 100)
   const year = Math.trunc(Number(goalYear)) || club.goalYear
   const entered = club.otherFundsByYear[String(year)]
-  const [funds, setFunds] = useState<Record<string, { membership: number | string; other: number | string }>>({})
-  const yearFunds = funds[year] ?? {
-    membership: (entered?.membershipCents ?? 0) / 100,
-    other: (entered?.otherCents ?? 0) / 100,
-  }
-  const setYearFunds = (patch: Partial<typeof yearFunds>) => setFunds((f) => ({ ...f, [year]: { ...yearFunds, ...patch } }))
+  const [otherDrafts, setOtherDrafts] = useState<Record<string, number | string>>({})
+  const other = otherDrafts[year] ?? (entered?.otherCents ?? 0) / 100
   const [saving, setSaving] = useState(false)
 
   async function save() {
@@ -335,12 +336,9 @@ function ClubTab({ club }: { club: Club }) {
         zoom: club.zoom,
       })
       // Save every year the manager edited, not only the one showing.
-      for (const [y, f] of Object.entries<typeof yearFunds>({ ...funds, [year]: yearFunds }))
-        await saveOtherFunds(clubId, Number(y), {
-          membershipCents: Math.round((Number(f.membership) || 0) * 100),
-          otherCents: Math.round((Number(f.other) || 0) * 100),
-        })
-      setFunds({})
+      for (const [y, dollars] of Object.entries({ ...otherDrafts, [year]: other }))
+        await saveOtherFunds(clubId, Number(y), { otherCents: Math.round((Number(dollars) || 0) * 100) })
+      setOtherDrafts({})
       notifications.show({ message: 'Club saved', color: 'forest' })
     } catch (err) {
       notifications.show({ message: err instanceof Error ? err.message : 'Save failed', color: 'red' })
@@ -358,32 +356,15 @@ function ClubTab({ club }: { club: Club }) {
         <NumberInput label="Goal year" value={goalYear} onChange={setGoalYear} min={2020} max={2100} decimalScale={0} />
         <NumberInput label="Yearly goal" prefix="$" thousandSeparator="," value={goal} onChange={setGoal} min={0} />
       </Group>
-      <div>
-        <Text size="sm" fw={600}>
-          Raised outside Trailosaurus in {year}
-        </Text>
-        <Text size="xs" c="dimmed">
-          Membership sales, events, grants and sponsors. They count toward the club ring along with Trailosaurus gifts, and no fee is taken on them.
-        </Text>
-      </div>
-      <Group grow>
-        <NumberInput
-          label="Memberships"
-          prefix="$"
-          thousandSeparator=","
-          min={0}
-          value={yearFunds.membership}
-          onChange={(v) => setYearFunds({ membership: v })}
-        />
-        <NumberInput
-          label="Other fundraising"
-          prefix="$"
-          thousandSeparator=","
-          min={0}
-          value={yearFunds.other}
-          onChange={(v) => setYearFunds({ other: v })}
-        />
-      </Group>
+      <NumberInput
+        label={`Other fundraising in ${year}`}
+        description="Events, grants and sponsors raised outside Trailosaurus. It counts toward the club ring, and no fee is taken on it. Memberships are set on the Members tab."
+        prefix="$"
+        thousandSeparator=","
+        min={0}
+        value={other}
+        onChange={(v) => setOtherDrafts((d) => ({ ...d, [year]: v }))}
+      />
       <Button onClick={save} loading={saving} style={{ alignSelf: 'flex-start' }}>
         Save club
       </Button>

@@ -18,6 +18,24 @@ export interface OtherFunds {
   otherCents: number
 }
 
+export type MembershipMode = 'off' | 'external' | 'trailosaurus'
+
+export interface MembershipTier {
+  id: string
+  name: string
+  /** One year of membership. */
+  priceCents: number
+  description: string
+}
+
+export interface MembershipSettings {
+  /** off: no card; external: link to the club's own membership site; trailosaurus: join here. */
+  mode: MembershipMode
+  externalUrl: string
+  pitch: string
+  tiers: MembershipTier[]
+}
+
 export interface Club {
   id: string
   name: string
@@ -31,6 +49,11 @@ export interface Club {
   raisedByYear: Record<string, number>
   /** Money raised outside Trailosaurus per year, entered by managers. */
   otherFundsByYear: Record<string, OtherFunds>
+  membership: MembershipSettings
+  /** Membership sales on Trailosaurus per year. Written only by Cloud Functions. */
+  membershipsByYear: Record<string, number>
+  /** Memberships sold on Trailosaurus per year. Written only by Cloud Functions. */
+  memberCountByYear: Record<string, number>
   platformFeeBps: number
   stripeAccountId: string | null
   stripeChargesEnabled: boolean
@@ -89,4 +112,18 @@ export interface Donation {
   message: string
   mode: 'fake' | 'stripe'
   createdAt: number
+}
+
+export interface Member {
+  id: string
+  clubId: string
+  tierId: string
+  tierName: string
+  amountCents: number
+  feeCents: number
+  name: string
+  email: string
+  mode: 'fake' | 'stripe'
+  createdAt: number
+  expiresAt: number
 }
