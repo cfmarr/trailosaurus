@@ -28,7 +28,7 @@ export function RingLegend({ items }: { items: LegendItem[] }) {
               {item.label}
             </Text>
             <Text size="sm" fw={700} lh={1.3}>
-              {formatCents(item.totals.raisedCents)}{' '}
+              <span className="num">{formatCents(item.totals.raisedCents)}</span>{' '}
               <Text span size="xs" c="dimmed" fw={500}>
                 of {formatCents(item.totals.goalCents)}
               </Text>

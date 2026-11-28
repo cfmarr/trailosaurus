@@ -47,7 +47,7 @@ export function toTrail(id: string, d: DocumentData): Trail {
     status: d.status === 'planned' ? 'planned' : 'open',
     activities: Array.isArray(d.activities) ? d.activities : [],
     description: str(d.description),
-    color: str(d.color, '#c2552d'),
+    color: str(d.color, '#B56042'),
     path: decodePath(d.path),
     sortOrder: num(d.sortOrder),
   }

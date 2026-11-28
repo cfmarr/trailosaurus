@@ -87,7 +87,7 @@ export function TrailMap({
   onBackgroundClick,
   onMapClick,
   draft,
-  draftColor = '#1f3a2b',
+  draftColor = '#573324',
   pickedLocation,
   padding = NO_PADDING,
   initialBounds,
@@ -124,6 +124,7 @@ export function TrailMap({
     )
 
     map.on('load', () => {
+      muteBasemap(map)
       map.addSource('trails', { type: 'geojson', data: trailsGeoJSON([], null) })
       map.addSource('draft', { type: 'geojson', data: draftGeoJSON([]) })
       map.addLayer({
@@ -175,7 +176,7 @@ export function TrailMap({
           'text-size': 12,
           'symbol-spacing': 400,
         },
-        paint: { 'text-color': ['get', 'color'], 'text-halo-color': '#fff', 'text-halo-width': 2 },
+        paint: { 'text-color': ['get', 'color'], 'text-halo-color': '#EFE5DB', 'text-halo-width': 2 },
       })
       map.addLayer({
         id: 'draft-line',
@@ -290,7 +291,7 @@ export function TrailMap({
       return
     }
     if (!pickedMarkerRef.current) {
-      pickedMarkerRef.current = new maplibregl.Marker({ color: '#f3692d' }).setLngLat(pickedLocation).addTo(map)
+      pickedMarkerRef.current = new maplibregl.Marker({ color: '#FB7423' }).setLngLat(pickedLocation).addTo(map)
     } else {
       pickedMarkerRef.current.setLngLat(pickedLocation)
     }
@@ -323,5 +324,14 @@ function addPadding(p: PaddingOptions, extra: number): PaddingOptions {
     bottom: (p.bottom ?? 0) + extra,
     left: (p.left ?? 0) + extra,
     right: (p.right ?? 0) + extra,
+  }
+}
+
+/** Tones the basemap down to warm clay so trails, pins and rings carry the color. */
+function muteBasemap(map: maplibregl.Map) {
+  for (const layer of map.getStyle().layers) {
+    if (layer.type === 'background') map.setPaintProperty(layer.id, 'background-color', '#EFE5DB')
+    else if (layer.type === 'fill') map.setPaintProperty(layer.id, 'fill-opacity', 0.45)
+    else if (layer.type === 'fill-extrusion') map.setLayoutProperty(layer.id, 'visibility', 'none')
   }
 }

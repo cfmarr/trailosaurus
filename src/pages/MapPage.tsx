@@ -93,7 +93,7 @@ export default function MapPage() {
         </button>
         <div className="panel-scroll" key={project?.id ?? trail?.id ?? 'home'}>
           {returnedFromCheckout && (
-            <Paper withBorder p="sm" radius="md" mb="md" bg="forest.0">
+            <Paper withBorder p="sm" radius="md" mb="md" bg="forest.9">
               <Text fw={700}>Thank you for chipping in!</Text>
               <Text size="sm" c="dimmed">
                 Your gift will show up on the rings in a moment.
@@ -136,7 +136,7 @@ function TopBar({ club }: { club: Club }) {
   return (
     <div className="topbar">
       <Group gap={8} className="chip" wrap="nowrap" renderRoot={(props) => <Link to="/" {...props} />} style={{ textDecoration: 'none', color: 'inherit' }}>
-        <Rings size={30} thickness={5} gap={0} rings={[{ progress: ringProgress(totals), color: RING_COLORS.club }]} />
+        <img src="/logo.svg" alt="" width={34} height={34} style={{ display: 'block' }} />
         <div style={{ lineHeight: 1.05 }}>
           <div className="wordmark" style={{ fontSize: 17 }}>
             trailosaurus
@@ -147,7 +147,7 @@ function TopBar({ club }: { club: Club }) {
         </div>
       </Group>
       {isManager && (
-        <ActionIcon component={Link} to="/admin" size="xl" radius="xl" variant="white" aria-label="Manage club" style={{ boxShadow: '0 2px 10px rgba(0,0,0,.15)', marginRight: 44 }}>
+        <ActionIcon component={Link} to="/admin" size="xl" radius="xl" variant="white" aria-label="Manage club" className="raised" style={{ marginRight: 44 }}>
           <IconSettings size={22} />
         </ActionIcon>
       )}
@@ -189,7 +189,7 @@ function HomePanel({
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {club.goalYear} club goal
             </Text>
-            <Text fw={800} size="xl" lh={1.2}>
+            <Text fw={800} size="xl" lh={1.2} className="num">
               {formatCents(totals.raisedCents)}
             </Text>
             <Text size="sm" c="dimmed">
@@ -241,7 +241,7 @@ function TrailPanel({
       <BackButton onClick={onBack} label="All trails" />
       <div>
         <Group gap={6} mb={4}>
-          <Badge color={trail.status === 'planned' ? 'grape' : 'forest'} variant="light">
+          <Badge color={trail.status === 'planned' ? 'blaze' : 'forest'} variant="light">
             {trail.status === 'planned' ? 'Planned' : 'Open'}
           </Badge>
           <Text size="sm" c="dimmed">
@@ -388,13 +388,13 @@ function ProjectPanel({
       {funding ? (
         <Stack gap="xs">
           {closeAmount && (
-            <Button size="lg" color="blaze" leftSection={<IconCheck size={20} />} onClick={() => onGive(closeAmount)}>
+            <Button size="lg" className="cta-donate" leftSection={<IconCheck size={20} />} onClick={() => onGive(closeAmount)}>
               Close the ring · {formatCents(closeAmount, { exact: true })}
             </Button>
           )}
           <SimpleGrid cols={4} spacing="xs">
             {PRESET_AMOUNTS_CENTS.map((cents) => (
-              <Button key={cents} variant="light" color="blaze" size="md" px={0} onClick={() => onGive(cents)}>
+              <Button key={cents} variant="default" className="amount" size="md" px={0} onClick={() => onGive(cents)}>
                 {formatCents(cents)}
               </Button>
             ))}
@@ -456,6 +456,7 @@ function TrailRow({ trail, projects, onClick }: { trail: Trail; projects: Projec
       <Paper withBorder radius="md" p="sm" className="tap-card">
         <Group wrap="nowrap" gap="sm">
           <svg width={28} height={10} aria-hidden style={{ flex: 'none' }}>
+            <line x1={2} y1={5} x2={26} y2={5} stroke="#EFE5DB" strokeWidth={7} strokeLinecap="round" />
             <line
               x1={2}
               y1={5}
@@ -508,7 +509,7 @@ function UpdatesList({
               {project && onOpenProject && (
                 <>
                   {' · '}
-                  <Text span size="xs" c="forest" style={{ cursor: 'pointer' }} onClick={() => onOpenProject(project.id)}>
+                  <Text span size="xs" c="forest.3" style={{ cursor: 'pointer' }} onClick={() => onOpenProject(project.id)}>
                     {project.title}
                   </Text>
                 </>
