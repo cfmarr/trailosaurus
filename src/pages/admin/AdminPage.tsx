@@ -354,7 +354,7 @@ function ClubTab({ club }: { club: Club }) {
       <TextInput label="Short name" value={shortName} onChange={(e) => setShortName(e.currentTarget.value)} />
       <TextInput label="Website" value={website} onChange={(e) => setWebsite(e.currentTarget.value)} />
       <Group grow>
-        <NumberInput label="Goal year" value={goalYear} onChange={setGoalYear} min={2020} max={2100} allowDecimals={false} />
+        <NumberInput label="Goal year" value={goalYear} onChange={setGoalYear} min={2020} max={2100} decimalScale={0} />
         <NumberInput label="Yearly goal" prefix="$" thousandSeparator="," value={goal} onChange={setGoal} min={0} />
       </Group>
       <div>
