@@ -335,7 +335,7 @@ function ClubTab({ club }: { club: Club }) {
         zoom: club.zoom,
       })
       // Save every year the manager edited, not only the one showing.
-      for (const [y, f] of Object.entries({ ...funds, [year]: yearFunds }))
+      for (const [y, f] of Object.entries<typeof yearFunds>({ ...funds, [year]: yearFunds }))
         await saveOtherFunds(clubId, Number(y), {
           membershipCents: Math.round((Number(f.membership) || 0) * 100),
           otherCents: Math.round((Number(f.other) || 0) * 100),
