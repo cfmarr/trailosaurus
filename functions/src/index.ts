@@ -655,7 +655,7 @@ export const orderSwag = onCall({ secrets: [stripeSecretKey] }, async (request) 
       feeCents: String(feeCents),
     },
     success_url: `${appUrl.value()}/?ordered={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${appUrl.value()}/`,
+    cancel_url: `${appUrl.value()}/account`,
   })
   return { mode: 'stripe' as const, url: session.url }
 })
