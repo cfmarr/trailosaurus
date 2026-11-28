@@ -37,20 +37,24 @@ export function parseVideoUrl(raw: string): VideoEmbed | null {
       thumbUrl: `https://i.ytimg.com/vi/${yt}/hqdefault.jpg`,
     }
 
-  let vimeo: RegExpMatchArray | null = null
-  if (host === 'vimeo.com') vimeo = url.pathname.match(/^\/(?:.*\/)?(\d{5,12})(?:\/([\da-f]{6,}))?\/?$/)
-  else if (host === 'player.vimeo.com') vimeo = url.pathname.match(/^\/video\/(\d{5,12})\/?$/)
-  if (vimeo) {
-    const hash = vimeo[2] ?? url.searchParams.get('h')
-    const params = new URLSearchParams({
-      autoplay: '1',
-      dnt: '1',
-      ...(hash ? { h: hash } : {}),
-    })
+  let vimeoId: string | undefined
+  let hash = url.searchParams.get('h')
+  if (host === 'vimeo.com') {
+    // vimeo.com/<id>, vimeo.com/<id>/<unlisted hash>, vimeo.com/channels/<name>/<id>
+    const segs = url.pathname.split('/').filter(Boolean)
+    const i = segs.findIndex((seg) => /^\d{5,12}$/.test(seg))
+    if (i >= 0 && i === segs.length - 1) vimeoId = segs[i]
+    else if (i >= 0 && i === segs.length - 2 && /^[\da-f]{6,}$/.test(segs[i + 1])) {
+      vimeoId = segs[i]
+      hash = segs[i + 1]
+    }
+  } else if (host === 'player.vimeo.com') vimeoId = url.pathname.match(/^\/video\/(\d{5,12})\/?$/)?.[1]
+  if (vimeoId) {
+    const params = new URLSearchParams({ autoplay: '1', dnt: '1', ...(hash ? { h: hash } : {}) })
     return {
       provider: 'vimeo',
-      id: vimeo[1],
-      embedUrl: `https://player.vimeo.com/video/${vimeo[1]}?${params}`,
+      id: vimeoId,
+      embedUrl: `https://player.vimeo.com/video/${vimeoId}?${params}`,
       thumbUrl: null,
     }
   }

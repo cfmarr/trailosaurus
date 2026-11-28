@@ -27,6 +27,9 @@ describe('parseVideoUrl', () => {
       id: '76979871',
     })
     expect(parseVideoUrl('https://vimeo.com/76979871/8272103f6e')?.embedUrl).toContain('h=8272103f6e')
+    expect(parseVideoUrl('https://vimeo.com/76979871/123456')).toMatchObject({ id: '76979871' })
+    expect(parseVideoUrl('https://vimeo.com/76979871/123456')?.embedUrl).toContain('h=123456')
+    expect(parseVideoUrl('https://vimeo.com/channels/staffpicks/76979871')).toMatchObject({ id: '76979871' })
     expect(parseVideoUrl('https://player.vimeo.com/video/76979871?h=abc123')?.embedUrl).toContain('h=abc123')
   })
 
