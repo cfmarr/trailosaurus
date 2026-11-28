@@ -23,6 +23,8 @@ const theme = createTheme({
   },
   defaultRadius: 'lg',
   colors: {
+    // Charcoal from the logo (#384041 at shade 7, Mantine's dark body) with clay text.
+    dark: ['#EFE5DB', '#ddd3ca', '#b9b2ab', '#8e9493', '#5d6667', '#4b5455', '#414a4b', '#384041', '#2f3637', '#252b2c'],
     // Jade from Coral Jade Afternoon (#0B9089 at shade 7).
     forest: ['#e6f7f6', '#c4ece9', '#8fd9d4', '#56c4be', '#2aafa8', '#14a099', '#0e9891', '#0B9089', '#087570', '#05524f'],
     // Coral (#FB7423) into terracotta (#B56042).
@@ -37,7 +39,7 @@ const theme = createTheme({
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <MantineProvider theme={theme}>
+    <MantineProvider theme={theme} forceColorScheme="dark">
       <Notifications position="top-center" />
       <ClubDataProvider clubId={clubId}>
         <AuthProvider>

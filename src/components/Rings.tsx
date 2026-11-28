@@ -79,5 +79,5 @@ export function Rings({ rings, size = 140, thickness = 14, gap = 4, children }: 
 export const RING_COLORS = {
   project: '#FB7423',
   trail: '#0B9089',
-  club: '#573324',
+  club: '#7AEDEA',
 } as const

@@ -508,7 +508,7 @@ function UpdatesList({
               {project && onOpenProject && (
                 <>
                   {' · '}
-                  <Text span size="xs" c="forest" style={{ cursor: 'pointer' }} onClick={() => onOpenProject(project.id)}>
+                  <Text span size="xs" c="forest.3" style={{ cursor: 'pointer' }} onClick={() => onOpenProject(project.id)}>
                     {project.title}
                   </Text>
                 </>
