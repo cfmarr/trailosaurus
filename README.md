@@ -34,7 +34,8 @@ Donations use fake payments in the emulators (`PAYMENTS_MODE=fake` in
 ## Production payments
 
 Set `PAYMENTS_MODE=stripe` and `APP_URL`, add the `STRIPE_SECRET_KEY` and
-`STRIPE_WEBHOOK_SECRET` secrets, and point a Stripe webhook for `checkout.session.completed` at
+`STRIPE_WEBHOOK_SECRET` secrets, and point a Stripe webhook for `checkout.session.completed` and
+`checkout.session.async_payment_succeeded` (delayed payment methods settle later) at
 `/stripe/webhook`. Club managers connect a Stripe Express account from **Admin > Money**.
 
 ## Checks
