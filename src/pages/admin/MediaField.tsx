@@ -35,7 +35,10 @@ export function MediaField({
     setError(null)
     try {
       const room = files.slice(0, MAX_MEDIA - value.length)
-      const urls = await Promise.all(room.map((f) => uploadPhoto(clubId, f)))
+      const results = await Promise.allSettled(room.map((f) => uploadPhoto(clubId, f)))
+      const urls = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
+      const failed = results.length - urls.length
+      if (failed) setError(`${failed} photo${failed > 1 ? 's' : ''} failed to upload.`)
       // Edits made while uploading must survive, so append to the latest list.
       onChange((prev) =>
         [...prev, ...urls.map((url) => ({ kind: 'photo' as const, url, stage: defaultStage, caption: '' }))].slice(
