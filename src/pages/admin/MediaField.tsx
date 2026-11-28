@@ -1,6 +1,6 @@
 import { ActionIcon, Button, FileButton, Group, Paper, SegmentedControl, Stack, Text, TextInput } from '@mantine/core'
 import { IconArrowDown, IconArrowUp, IconPhotoPlus, IconTrash, IconVideoPlus } from '@tabler/icons-react'
-import { useState } from 'react'
+import { useState, type Dispatch, type SetStateAction } from 'react'
 import { MediaThumb } from '../../components/ProjectMedia'
 import { uploadPhoto } from '../../lib/data'
 import { MAX_MEDIA, parseVideoUrl } from '../../lib/media'
@@ -14,7 +14,7 @@ export function MediaField({
 }: {
   clubId: string
   value: ProjectMedia[]
-  onChange: (media: ProjectMedia[]) => void
+  onChange: Dispatch<SetStateAction<ProjectMedia[]>>
   defaultStage: MediaStage
 }) {
   const [uploading, setUploading] = useState(false)
@@ -36,15 +36,13 @@ export function MediaField({
     try {
       const room = files.slice(0, MAX_MEDIA - value.length)
       const urls = await Promise.all(room.map((f) => uploadPhoto(clubId, f)))
-      onChange([
-        ...value,
-        ...urls.map((url) => ({
-          kind: 'photo' as const,
-          url,
-          stage: defaultStage,
-          caption: '',
-        })),
-      ])
+      // Edits made while uploading must survive, so append to the latest list.
+      onChange((prev) =>
+        [...prev, ...urls.map((url) => ({ kind: 'photo' as const, url, stage: defaultStage, caption: '' }))].slice(
+          0,
+          MAX_MEDIA,
+        ),
+      )
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Upload failed')
     } finally {
