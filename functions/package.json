@@ -1,0 +1,21 @@
+{
+  "name": "trailosaurus-functions",
+  "private": true,
+  "version": "0.1.0",
+  "main": "lib/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.1",
+    "firebase-functions": "^7.4.0",
+    "stripe": "^19.3.0"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.2"
+  }
+}

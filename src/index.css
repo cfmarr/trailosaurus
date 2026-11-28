@@ -1,0 +1,200 @@
+:root {
+  --paper: #f5f1e8;
+  --ink: #1f2a22;
+  --forest: #1f3a2b;
+  --ring-project: #f3692d;
+  --ring-trail: #2e9e6b;
+  --ring-club: #2f80c9;
+  --ring-track: #e6e0d3;
+  --mantine-color-body: var(--paper);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (max-width: 48em) {
+  /* 16px inputs prevent iOS Safari from zooming on focus */
+  .mantine-Input-input {
+    --input-fz: 16px;
+  }
+}
+
+.wordmark {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--forest);
+}
+
+.map-root {
+  position: absolute;
+  inset: 0;
+}
+
+.maplibregl-ctrl-attrib {
+  font-size: 10px;
+}
+
+/* Project pins: a mini funding ring around a category icon. */
+.pin {
+  width: 42px;
+  height: 42px;
+  padding: 4px;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  background: conic-gradient(var(--pin-color) calc(var(--p) * 360deg), var(--ring-track) 0);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  transition: transform 150ms ease;
+}
+
+.pin:hover {
+  transform: scale(1.08);
+}
+
+.pin[data-selected='true'] {
+  transform: scale(1.25);
+  box-shadow: 0 0 0 3px #fff, 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.pin-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #fff;
+  display: grid;
+  place-items: center;
+  color: var(--forest);
+}
+
+.pin[data-done='true'] .pin-inner {
+  background: var(--ring-trail);
+  color: #fff;
+}
+
+.ring-arc {
+  transition: stroke-dashoffset 1100ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Floating panel: left column on desktop, bottom sheet on phones. */
+.panel {
+  position: absolute;
+  z-index: 2;
+  background: var(--paper);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+@media (min-width: 48em) {
+  .panel {
+    top: 76px;
+    left: 16px;
+    bottom: 16px;
+    width: 400px;
+    border-radius: 18px;
+  }
+  .panel-handle {
+    display: none;
+  }
+}
+
+@media (max-width: 48em) {
+  .panel {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border-radius: 18px 18px 0 0;
+    height: 42dvh;
+    transition: height 250ms ease;
+  }
+  .panel[data-expanded='true'] {
+    height: 82dvh;
+  }
+}
+
+.panel-handle {
+  border: 0;
+  background: transparent;
+  padding: 8px 0 2px;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+}
+
+.panel-handle span {
+  width: 44px;
+  height: 5px;
+  border-radius: 3px;
+  background: #cfc8b8;
+}
+
+.panel-scroll {
+  overflow-y: auto;
+  flex: 1;
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+}
+
+.topbar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.topbar > * {
+  pointer-events: auto;
+}
+
+.chip {
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 999px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+  padding: 6px 14px 6px 8px;
+}
+
+.tap-card {
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.tap-card:hover {
+  background-color: #fbf9f4;
+}
+
+@keyframes confetti-fall {
+  0% {
+    transform: translateY(-20px) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(360px) rotate(600deg);
+    opacity: 0;
+  }
+}
+
+.confetti {
+  position: absolute;
+  top: 0;
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  animation: confetti-fall 1800ms ease-in forwards;
+  pointer-events: none;
+}

@@ -1,0 +1,46 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isManager(clubId) {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in get(/databases/$(database)/documents/clubs/$(clubId)).data.managerEmails;
+    }
+
+    function unchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    match /clubs/{clubId} {
+      allow read: if true;
+      // Money, payout and access fields are only written by Cloud Functions or the console.
+      allow update: if isManager(clubId)
+        && unchanged(['raisedByYear', 'platformFeeBps', 'managerEmails', 'stripeAccountId', 'stripeChargesEnabled']);
+
+      match /trails/{trailId} {
+        allow read: if true;
+        allow write: if isManager(clubId);
+      }
+
+      match /projects/{projectId} {
+        allow read: if true;
+        allow create: if isManager(clubId)
+          && request.resource.data.raisedCents == 0
+          && request.resource.data.donorCount == 0;
+        allow update: if isManager(clubId) && unchanged(['raisedCents', 'donorCount']);
+        allow delete: if isManager(clubId) && resource.data.raisedCents == 0;
+      }
+
+      match /updates/{updateId} {
+        allow read: if true;
+        allow write: if isManager(clubId);
+      }
+
+      match /donations/{donationId} {
+        allow read: if isManager(clubId);
+        allow write: if false;
+      }
+    }
+  }
+}

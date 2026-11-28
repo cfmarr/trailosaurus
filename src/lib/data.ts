@@ -1,0 +1,228 @@
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  setDoc,
+  updateDoc,
+  type DocumentData,
+} from 'firebase/firestore'
+import { httpsCallable } from 'firebase/functions'
+import { getDownloadURL, ref, uploadBytes } from 'firebase/storage'
+import { db, functions, storage } from './firebase'
+import { decodePath, encodePath } from './geo'
+import type { Club, Donation, LngLat, Project, Trail, TrailUpdate } from './types'
+
+const num = (v: unknown, fallback = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
+const str = (v: unknown, fallback = '') => (typeof v === 'string' ? v : fallback)
+const lngLat = (v: unknown, fallback: LngLat = [0, 0]): LngLat =>
+  Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === 'number') ? [v[0], v[1]] : fallback
+
+export function toClub(id: string, d: DocumentData): Club {
+  return {
+    id,
+    name: str(d.name, id),
+    shortName: str(d.shortName, str(d.name, id)),
+    website: str(d.website),
+    center: lngLat(d.center, [-83.99, 42.42]),
+    zoom: num(d.zoom, 12),
+    goalYear: num(d.goalYear, new Date().getFullYear()),
+    yearlyGoalCents: num(d.yearlyGoalCents),
+    raisedByYear: (d.raisedByYear as Record<string, number> | undefined) ?? {},
+    platformFeeBps: num(d.platformFeeBps, 500),
+    managerEmails: Array.isArray(d.managerEmails) ? d.managerEmails : [],
+    stripeAccountId: typeof d.stripeAccountId === 'string' ? d.stripeAccountId : null,
+    stripeChargesEnabled: d.stripeChargesEnabled === true,
+  }
+}
+
+export function toTrail(id: string, d: DocumentData): Trail {
+  return {
+    id,
+    clubId: str(d.clubId),
+    name: str(d.name, 'Untitled trail'),
+    status: d.status === 'planned' ? 'planned' : 'open',
+    activities: Array.isArray(d.activities) ? d.activities : [],
+    description: str(d.description),
+    color: str(d.color, '#c2552d'),
+    path: decodePath(d.path),
+    sortOrder: num(d.sortOrder),
+  }
+}
+
+export function toProject(id: string, d: DocumentData): Project {
+  return {
+    id,
+    clubId: str(d.clubId),
+    trailId: typeof d.trailId === 'string' ? d.trailId : null,
+    title: str(d.title, 'Untitled project'),
+    summary: str(d.summary),
+    description: str(d.description),
+    category: d.category ?? 'maintenance',
+    costCents: num(d.costCents),
+    raisedCents: num(d.raisedCents),
+    donorCount: num(d.donorCount),
+    location: lngLat(d.location),
+    status: d.status === 'funded' || d.status === 'complete' ? d.status : 'funding',
+    photoUrl: typeof d.photoUrl === 'string' ? d.photoUrl : null,
+    createdAt: num(d.createdAt),
+  }
+}
+
+export function toUpdate(id: string, d: DocumentData): TrailUpdate {
+  return {
+    id,
+    clubId: str(d.clubId),
+    projectId: typeof d.projectId === 'string' ? d.projectId : null,
+    title: str(d.title),
+    body: str(d.body),
+    photoUrl: typeof d.photoUrl === 'string' ? d.photoUrl : null,
+    createdAt: num(d.createdAt),
+  }
+}
+
+function toDonation(id: string, d: DocumentData): Donation {
+  return {
+    id,
+    clubId: str(d.clubId),
+    projectId: str(d.projectId),
+    amountCents: num(d.amountCents),
+    feeCents: num(d.feeCents),
+    donorName: str(d.donorName),
+    donorEmail: str(d.donorEmail),
+    message: str(d.message),
+    mode: d.mode === 'stripe' ? 'stripe' : 'fake',
+    createdAt: num(d.createdAt),
+  }
+}
+
+type OnError = (err: Error) => void
+
+export function subscribeClub(clubId: string, cb: (club: Club | null) => void, onError: OnError) {
+  return onSnapshot(
+    doc(db, 'clubs', clubId),
+    (snap) => cb(snap.exists() ? toClub(snap.id, snap.data()) : null),
+    onError,
+  )
+}
+
+export function subscribeTrails(clubId: string, cb: (trails: Trail[]) => void, onError: OnError) {
+  return onSnapshot(
+    collection(db, 'clubs', clubId, 'trails'),
+    (snap) =>
+      cb(
+        snap.docs
+          .map((d) => toTrail(d.id, d.data()))
+          .toSorted((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)),
+      ),
+    onError,
+  )
+}
+
+export function subscribeProjects(clubId: string, cb: (projects: Project[]) => void, onError: OnError) {
+  return onSnapshot(
+    collection(db, 'clubs', clubId, 'projects'),
+    (snap) =>
+      cb(snap.docs.map((d) => toProject(d.id, d.data())).toSorted((a, b) => a.createdAt - b.createdAt)),
+    onError,
+  )
+}
+
+export function subscribeUpdates(clubId: string, cb: (updates: TrailUpdate[]) => void, onError: OnError) {
+  return onSnapshot(
+    query(collection(db, 'clubs', clubId, 'updates'), orderBy('createdAt', 'desc'), limit(50)),
+    (snap) => cb(snap.docs.map((d) => toUpdate(d.id, d.data()))),
+    onError,
+  )
+}
+
+export function subscribeDonations(clubId: string, cb: (donations: Donation[]) => void, onError: OnError) {
+  return onSnapshot(
+    query(collection(db, 'clubs', clubId, 'donations'), orderBy('createdAt', 'desc'), limit(100)),
+    (snap) => cb(snap.docs.map((d) => toDonation(d.id, d.data()))),
+    onError,
+  )
+}
+
+export type TrailInput = Omit<Trail, 'id' | 'clubId'>
+export type ProjectInput = Omit<Project, 'id' | 'clubId' | 'raisedCents' | 'donorCount' | 'createdAt'>
+export type UpdateInput = Omit<TrailUpdate, 'id' | 'clubId' | 'createdAt'>
+
+export async function saveTrail(clubId: string, id: string | null, input: TrailInput) {
+  const data = { ...input, clubId, path: encodePath(input.path) }
+  if (id) await setDoc(doc(db, 'clubs', clubId, 'trails', id), data)
+  else await addDoc(collection(db, 'clubs', clubId, 'trails'), data)
+}
+
+export async function deleteTrail(clubId: string, id: string) {
+  await deleteDoc(doc(db, 'clubs', clubId, 'trails', id))
+}
+
+export async function saveProject(clubId: string, id: string | null, input: ProjectInput) {
+  if (id) await updateDoc(doc(db, 'clubs', clubId, 'projects', id), { ...input })
+  else
+    await addDoc(collection(db, 'clubs', clubId, 'projects'), {
+      ...input,
+      clubId,
+      raisedCents: 0,
+      donorCount: 0,
+      createdAt: Date.now(),
+    })
+}
+
+export async function deleteProject(clubId: string, id: string) {
+  await deleteDoc(doc(db, 'clubs', clubId, 'projects', id))
+}
+
+export async function saveUpdate(clubId: string, id: string | null, input: UpdateInput) {
+  if (id) await updateDoc(doc(db, 'clubs', clubId, 'updates', id), { ...input })
+  else await addDoc(collection(db, 'clubs', clubId, 'updates'), { ...input, clubId, createdAt: Date.now() })
+}
+
+export async function deleteUpdate(clubId: string, id: string) {
+  await deleteDoc(doc(db, 'clubs', clubId, 'updates', id))
+}
+
+export type ClubSettingsInput = Pick<
+  Club,
+  'name' | 'shortName' | 'website' | 'goalYear' | 'yearlyGoalCents' | 'center' | 'zoom'
+>
+
+export async function saveClubSettings(clubId: string, input: ClubSettingsInput) {
+  await updateDoc(doc(db, 'clubs', clubId), { ...input })
+}
+
+export async function uploadPhoto(clubId: string, file: File): Promise<string> {
+  const safeName = file.name.replace(/[^\w.-]+/g, '-').slice(-60)
+  const photoRef = ref(storage, `clubs/${clubId}/photos/${Date.now()}-${safeName}`)
+  await uploadBytes(photoRef, file, { contentType: file.type })
+  return getDownloadURL(photoRef)
+}
+
+export interface DonationRequest {
+  clubId: string
+  projectId: string
+  amountCents: number
+  donorName: string
+  donorEmail: string
+  message: string
+}
+
+export type DonationResult = { mode: 'fake'; ringClosed: boolean } | { mode: 'stripe'; url: string }
+
+export async function startDonation(request: DonationRequest): Promise<DonationResult> {
+  const call = httpsCallable<DonationRequest, DonationResult>(functions, 'startDonation')
+  return (await call(request)).data
+}
+
+export async function connectStripe(clubId: string): Promise<{ connected: boolean; url?: string }> {
+  const call = httpsCallable<{ clubId: string }, { connected: boolean; url?: string }>(
+    functions,
+    'connectStripe',
+  )
+  return (await call({ clubId })).data
+}
