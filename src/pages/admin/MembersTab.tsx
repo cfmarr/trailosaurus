@@ -159,7 +159,7 @@ function MembershipSettingsForm({ club }: { club: Club }) {
             <Paper key={t.id} withBorder p="sm" radius="md">
               <Group align="flex-end" wrap="nowrap" gap="xs">
                 <TextInput label="Name" placeholder="Individual" style={{ flex: 2 }} value={t.name} onChange={(e) => patchTier(t.id, { name: e.currentTarget.value })} />
-                <NumberInput label="Price" prefix="$" min={1} max={10_000} decimalScale={2} style={{ flex: 1 }} value={t.price} onChange={(v) => patchTier(t.id, { price: v })} />
+                <NumberInput label="Price" prefix="$" min={1} decimalScale={2} style={{ flex: 1 }} value={t.price} onChange={(v) => patchTier(t.id, { price: v })} />
                 <ActionIcon variant="subtle" color="gray" size="lg" aria-label={`Remove ${t.name || 'membership'}`} onClick={() => setTiers((ts) => ts.filter((x) => x.id !== t.id))}>
                   <IconTrash size={18} />
                 </ActionIcon>
