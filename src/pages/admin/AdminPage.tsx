@@ -340,6 +340,7 @@ function ClubTab({ club }: { club: Club }) {
           membershipCents: Math.round((Number(f.membership) || 0) * 100),
           otherCents: Math.round((Number(f.other) || 0) * 100),
         })
+      setFunds({})
       notifications.show({ message: 'Club saved', color: 'forest' })
     } catch (err) {
       notifications.show({ message: err instanceof Error ? err.message : 'Save failed', color: 'red' })
