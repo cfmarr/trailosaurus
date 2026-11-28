@@ -360,7 +360,7 @@ function ClubTab({ club }: { club: Club }) {
           Raised outside Trailosaurus in {year}
         </Text>
         <Text size="xs" c="dimmed">
-          These count toward the club ring along with Trailosaurus gifts. No fee is taken on them.
+          Membership sales, events, grants and sponsors. They count toward the club ring along with Trailosaurus gifts, and no fee is taken on them.
         </Text>
       </div>
       <Group grow>
@@ -374,7 +374,6 @@ function ClubTab({ club }: { club: Club }) {
         />
         <NumberInput
           label="Other fundraising"
-          description="Events, grants, sponsors"
           prefix="$"
           thousandSeparator=","
           min={0}
