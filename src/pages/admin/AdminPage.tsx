@@ -152,7 +152,7 @@ function TrailsTab() {
                     {totals.goalCents > 0 && ` · ${formatCents(totals.raisedCents)} of ${formatCents(totals.goalCents)}`}
                   </Text>
                 </div>
-                <Badge variant="light" color={t.status === 'planned' ? 'grape' : 'forest'}>
+                <Badge variant="light" color={t.status === 'planned' ? 'blaze' : 'forest'}>
                   {t.status}
                 </Badge>
               </Group>

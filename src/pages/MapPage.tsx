@@ -241,7 +241,7 @@ function TrailPanel({
       <BackButton onClick={onBack} label="All trails" />
       <div>
         <Group gap={6} mb={4}>
-          <Badge color={trail.status === 'planned' ? 'grape' : 'forest'} variant="light">
+          <Badge color={trail.status === 'planned' ? 'blaze' : 'forest'} variant="light">
             {trail.status === 'planned' ? 'Planned' : 'Open'}
           </Badge>
           <Text size="sm" c="dimmed">
