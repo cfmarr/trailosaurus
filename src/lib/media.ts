@@ -40,9 +40,11 @@ export function parseVideoUrl(raw: string): VideoEmbed | null {
   let vimeoId: string | undefined
   let hash = url.searchParams.get('h')
   if (host === 'vimeo.com') {
-    // vimeo.com/<id>, vimeo.com/<id>/<unlisted hash>, vimeo.com/channels/<name>/<id>
+    // vimeo.com/<id>, vimeo.com/<id>/<unlisted hash>, vimeo.com/channels/<name>/<id>,
+    // vimeo.com/showcase/<showcase id>/video/<id>
     const segs = url.pathname.split('/').filter(Boolean)
-    const i = segs.findIndex((seg) => /^\d{5,12}$/.test(seg))
+    const after = segs.lastIndexOf('video') + 1
+    const i = segs.findIndex((seg, k) => k >= after && /^\d{5,12}$/.test(seg))
     if (i >= 0 && i === segs.length - 1) vimeoId = segs[i]
     else if (i >= 0 && i === segs.length - 2 && /^[\da-f]{6,}$/.test(segs[i + 1])) {
       vimeoId = segs[i]

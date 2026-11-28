@@ -30,6 +30,7 @@ describe('parseVideoUrl', () => {
     expect(parseVideoUrl('https://vimeo.com/76979871/123456')).toMatchObject({ id: '76979871' })
     expect(parseVideoUrl('https://vimeo.com/76979871/123456')?.embedUrl).toContain('h=123456')
     expect(parseVideoUrl('https://vimeo.com/channels/staffpicks/76979871')).toMatchObject({ id: '76979871' })
+    expect(parseVideoUrl('https://vimeo.com/showcase/1234567/video/76979871')).toMatchObject({ id: '76979871' })
     expect(parseVideoUrl('https://player.vimeo.com/video/76979871?h=abc123')?.embedUrl).toContain('h=abc123')
   })
 
