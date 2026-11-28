@@ -382,8 +382,12 @@ export async function saveMembershipSettings(clubId: string, settings: Membershi
 
 export type SwagItemInput = Omit<SwagItem, 'id' | 'clubId'>
 
-export async function saveSwagItem(clubId: string, id: string | null, input: SwagItemInput) {
-  if (id) await updateDoc(doc(db, 'clubs', clubId, 'swag', id), { ...input })
+/** On edits, `stock` is only written when the manager changed it, so orders placed meanwhile aren't undone. */
+export async function saveSwagItem(clubId: string, id: string | null, input: SwagItemInput, stockChanged = true) {
+  if (id) {
+    const { stock, ...rest } = input
+    await updateDoc(doc(db, 'clubs', clubId, 'swag', id), stockChanged ? { ...rest, stock } : rest)
+  }
   else await addDoc(collection(db, 'clubs', clubId, 'swag'), { ...input, clubId })
 }
 

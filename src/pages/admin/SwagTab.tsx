@@ -83,6 +83,7 @@ function SwagItemModal({ item, nextOrder, onClose }: { item: SwagItem | null; ne
 
   async function save() {
     setSaving(true)
+    const newStock = Math.max(0, Math.trunc(Number(stock) || 0))
     try {
       await saveSwagItem(clubId, item?.id ?? null, {
         name: name.trim(),
@@ -91,10 +92,10 @@ function SwagItemModal({ item, nextOrder, onClose }: { item: SwagItem | null; ne
         priceCents,
         pointsPrice,
         sizes: sizes.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 12),
-        stock: Math.max(0, Math.trunc(Number(stock) || 0)),
+        stock: newStock,
         active,
         sortOrder: item?.sortOrder ?? nextOrder,
-      })
+      }, newStock !== item?.stock)
       onClose()
     } catch (err) {
       notifyError(err)
