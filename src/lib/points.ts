@@ -1,4 +1,4 @@
-import type { Supporter } from './types'
+import type { Supporter, SwagItem } from './types'
 
 /** Every whole dollar given or spent on a membership earns one point. */
 export function pointsFor(cents: number): number {
@@ -11,4 +11,9 @@ export function pointsBalance(supporter: Pick<Supporter, 'pointsEarned' | 'point
 
 export function formatPoints(points: number): string {
   return `${points.toLocaleString('en-US')} ${points === 1 ? 'pt' : 'pts'}`
+}
+
+/** Swag in stock that this balance already covers. */
+export function affordableSwag(swag: SwagItem[], balance: number): SwagItem[] {
+  return swag.filter((s) => s.active && s.stock > 0 && s.pointsPrice !== null && s.pointsPrice <= balance)
 }

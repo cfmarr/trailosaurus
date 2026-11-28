@@ -1,4 +1,4 @@
-import { ActionIcon, Badge, Button, Group, Image, Paper, SimpleGrid, Stack, Text, Title, UnstyledButton } from '@mantine/core'
+import { ActionIcon, Badge, Button, Group, Image, Indicator, Paper, SimpleGrid, Stack, Text, Title, UnstyledButton } from '@mantine/core'
 import { useMediaQuery, useViewportSize } from '@mantine/hooks'
 import { IconArrowLeft, IconBike, IconCheck, IconHeartHandshake, IconRun, IconSettings, IconUserCircle, IconWalk } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -7,14 +7,13 @@ import { useAuth } from '../auth/AuthContext'
 import { categoryIcon, CATEGORIES } from '../components/categories'
 import { DonateModal } from '../components/DonateModal'
 import { MembershipCard } from '../components/Membership'
-import { SwagBag } from '../components/Swag'
 import { RingLegend } from '../components/RingLegend'
 import { RING_COLORS, Rings } from '../components/Rings'
 import { TrailMap } from '../components/TrailMap'
 import { useClubData } from '../lib/ClubDataContext'
 import { pathBounds, pathLengthMiles } from '../lib/geo'
 import { formatCents, formatCentsShort } from '../lib/money'
-import { formatPoints, pointsBalance } from '../lib/points'
+import { affordableSwag, formatPoints, pointsBalance } from '../lib/points'
 import {
   clubRing,
   clubSources,
@@ -142,6 +141,8 @@ const CHECKOUT_RETURN = {
 
 function TopBar({ club }: { club: Club }) {
   const { isManager, user, supporter } = useAuth()
+  const { swag } = useClubData()
+  const canRedeem = affordableSwag(swag, pointsBalance(supporter)).length > 0
   const totals = clubRing(club)
   return (
     <div className="topbar">
@@ -158,9 +159,21 @@ function TopBar({ club }: { club: Club }) {
       </Group>
       <Group gap={8} wrap="nowrap" style={{ marginRight: 44 }}>
         {user && supporter ? (
-          <Button component={Link} to="/account" radius="xl" size="md" variant="white" className="raised" leftSection={<IconUserCircle size={20} />} px="sm">
-            {formatPoints(pointsBalance(supporter))}
-          </Button>
+          <Indicator color="blaze" size={14} offset={4} withBorder disabled={!canRedeem}>
+            <Button
+              component={Link}
+              to="/account"
+              radius="xl"
+              size="md"
+              variant="white"
+              className="raised"
+              leftSection={<IconUserCircle size={20} />}
+              px="sm"
+              aria-label={`${formatPoints(pointsBalance(supporter))}${canRedeem ? ', enough for swag' : ''}`}
+            >
+              {formatPoints(pointsBalance(supporter))}
+            </Button>
+          </Indicator>
         ) : (
           <ActionIcon component={Link} to="/account" size="xl" radius="xl" variant="white" aria-label="Your points" className="raised">
             <IconUserCircle size={22} />
@@ -247,8 +260,6 @@ function HomePanel({
       <UpdatesList updates={updates.slice(0, 4)} projects={projects} onOpenProject={onOpenProject} />
 
       <MembershipCard club={club} />
-
-      <SwagBag club={club} />
     </Stack>
   )
 }

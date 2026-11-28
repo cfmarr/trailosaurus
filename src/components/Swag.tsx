@@ -2,7 +2,6 @@ import { Alert, Badge, Button, Chip, Group, Image, Modal, Paper, SegmentedContro
 import { useMediaQuery } from '@mantine/hooks'
 import { IconInfoCircle, IconShoppingBag } from '@tabler/icons-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useClubData } from '../lib/ClubDataContext'
 import { orderSwag } from '../lib/data'
@@ -22,28 +21,13 @@ export function priceLabel(item: SwagItem): string {
 /** "Swag bag": club gear people can get with points or buy outright, picked up in person. */
 export function SwagBag({ club }: { club: Club }) {
   const { swag } = useClubData()
-  const { user, supporter } = useAuth()
   const [open, setOpen] = useState<SwagItem | null>(null)
   const sellsForMoney = club.stripeChargesEnabled || useEmulators
   const items = swag.filter((s) => s.active && (s.pointsPrice !== null || (s.priceCents !== null && sellsForMoney)))
   if (items.length === 0) return null
 
   return (
-    <Stack gap="xs" id="swag">
-      <Group justify="space-between" align="baseline">
-        <Text size="xs" fw={700} tt="uppercase" c="dimmed" style={{ letterSpacing: '0.06em' }}>
-          Swag bag
-        </Text>
-        {user ? (
-          <Text size="xs" component={Link} to="/account" c="forest.3" style={{ textDecoration: 'none' }}>
-            You have {formatPoints(pointsBalance(supporter))}
-          </Text>
-        ) : (
-          <Text size="xs" component={Link} to="/account" c="forest.3" style={{ textDecoration: 'none' }}>
-            Sign in to earn points
-          </Text>
-        )}
-      </Group>
+    <Stack gap="xs">
       <SimpleGrid cols={2} spacing="xs">
         {items.map((item) => (
           <UnstyledButton key={item.id} onClick={() => setOpen(item)}>
@@ -124,12 +108,7 @@ function SwagModal({ club, item, sellsForMoney, onClose }: { club: Club; item: S
             {item.name}
             {size && ` (${size})`} is waiting for you{pickupSpot ? ` at ${pickupSpot}` : ''}. Show your name at pickup.
           </Text>
-          {user && (
-            <Button component={Link} to="/account" variant="default">
-              See your orders
-            </Button>
-          )}
-          <Button onClick={onClose}>Back to the map</Button>
+          <Button onClick={onClose}>Done</Button>
         </Stack>
       ) : (
         <Stack gap="md">
@@ -185,8 +164,14 @@ function SwagModal({ club, item, sellsForMoney, onClose }: { club: Club; item: S
             </Alert>
           )}
           {payWith === 'points' && !user ? (
-            <Button size="lg" component={Link} to="/account">
-              Sign in to use points
+            <Button
+              size="lg"
+              onClick={() => {
+                onClose()
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+              }}
+            >
+              Sign in above to use points
             </Button>
           ) : (
             <Button size="lg" className="cta-donate" disabled={!ready} loading={submitting} onClick={submit}>
