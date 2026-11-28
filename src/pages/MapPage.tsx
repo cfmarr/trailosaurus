@@ -93,7 +93,7 @@ export default function MapPage() {
         </button>
         <div className="panel-scroll" key={project?.id ?? trail?.id ?? 'home'}>
           {returnedFromCheckout && (
-            <Paper withBorder p="sm" radius="md" mb="md" bg="forest.0">
+            <Paper withBorder p="sm" radius="md" mb="md" bg="forest.9">
               <Text fw={700}>Thank you for chipping in!</Text>
               <Text size="sm" c="dimmed">
                 Your gift will show up on the rings in a moment.
