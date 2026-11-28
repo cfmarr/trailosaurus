@@ -334,10 +334,12 @@ function ClubTab({ club }: { club: Club }) {
         center: club.center,
         zoom: club.zoom,
       })
-      await saveOtherFunds(clubId, year, {
-        membershipCents: Math.round((Number(yearFunds.membership) || 0) * 100),
-        otherCents: Math.round((Number(yearFunds.other) || 0) * 100),
-      })
+      // Save every year the manager edited, not only the one showing.
+      for (const [y, f] of Object.entries({ ...funds, [year]: yearFunds }))
+        await saveOtherFunds(clubId, Number(y), {
+          membershipCents: Math.round((Number(f.membership) || 0) * 100),
+          otherCents: Math.round((Number(f.other) || 0) * 100),
+        })
       notifications.show({ message: 'Club saved', color: 'forest' })
     } catch (err) {
       notifications.show({ message: err instanceof Error ? err.message : 'Save failed', color: 'red' })
