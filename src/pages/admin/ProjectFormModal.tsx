@@ -6,8 +6,8 @@ import { TrailMap } from '../../components/TrailMap'
 import { useClubData } from '../../lib/ClubDataContext'
 import { deleteProject, saveProject } from '../../lib/data'
 import { formatCents } from '../../lib/money'
-import type { LngLat, Project, ProjectCategory, ProjectStatus } from '../../lib/types'
-import { PhotoField } from './PhotoField'
+import type { LngLat, Project, ProjectCategory, ProjectMedia, ProjectStatus } from '../../lib/types'
+import { MediaField } from './MediaField'
 
 export function ProjectFormModal({ project, onClose }: { project: Project | null; onClose: () => void }) {
   const { club, clubId, trails, projects } = useClubData()
@@ -20,7 +20,7 @@ export function ProjectFormModal({ project, onClose }: { project: Project | null
   const [costDollars, setCostDollars] = useState<number | string>(project ? project.costCents / 100 : '')
   const [status, setStatus] = useState<ProjectStatus>(project?.status ?? 'funding')
   const [location, setLocation] = useState<LngLat | null>(project?.location ?? null)
-  const [photoUrl, setPhotoUrl] = useState<string | null>(project?.photoUrl ?? null)
+  const [media, setMedia] = useState<ProjectMedia[]>(project?.media ?? [])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -47,7 +47,7 @@ export function ProjectFormModal({ project, onClose }: { project: Project | null
         costCents: cost,
         ...(!live || nextStatus !== live.status ? { status: nextStatus } : {}),
         location,
-        photoUrl,
+        media,
       })
       onClose()
     } catch (err) {
@@ -121,7 +121,7 @@ export function ProjectFormModal({ project, onClose }: { project: Project | null
             style={{ height: 260, borderRadius: 8, overflow: 'hidden' }}
           />
         </div>
-        <PhotoField clubId={clubId} value={photoUrl} onChange={setPhotoUrl} />
+        <MediaField clubId={clubId} value={media} onChange={setMedia} defaultStage={status === 'complete' ? 'done' : 'plan'} />
         {error && <Alert color="red">{error}</Alert>}
         <Group justify="space-between">
           {project && project.raisedCents === 0 ? (
