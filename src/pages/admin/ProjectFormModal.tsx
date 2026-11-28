@@ -10,7 +10,7 @@ import type { LngLat, Project, ProjectCategory, ProjectStatus } from '../../lib/
 import { PhotoField } from './PhotoField'
 
 export function ProjectFormModal({ project, onClose }: { project: Project | null; onClose: () => void }) {
-  const { club, clubId, trails } = useClubData()
+  const { club, clubId, trails, projects } = useClubData()
   const isMobile = useMediaQuery('(max-width: 48em)')
   const [title, setTitle] = useState(project?.title ?? '')
   const [summary, setSummary] = useState(project?.summary ?? '')
@@ -31,8 +31,11 @@ export function ProjectFormModal({ project, onClose }: { project: Project | null
     if (!valid) return
     setSaving(true)
     setError(null)
-    // Only write status when the manager changed it, so a gift that funds the project mid-edit isn't undone.
-    const nextStatus = status === 'funding' && project && cost <= project.raisedCents ? 'funded' : status
+    // Gifts can land while the form is open, so derive status from the live project unless the manager changed it.
+    const live = projects.find((p) => p.id === project?.id) ?? project
+    let nextStatus = live && status === project?.status ? live.status : status
+    if (live && nextStatus === 'funding' && cost <= live.raisedCents) nextStatus = 'funded'
+    else if (live && nextStatus === 'funded' && status === project?.status && cost > live.raisedCents) nextStatus = 'funding'
     try {
       await saveProject(clubId, project?.id ?? null, {
         title: title.trim(),
@@ -41,7 +44,7 @@ export function ProjectFormModal({ project, onClose }: { project: Project | null
         category,
         trailId,
         costCents: cost,
-        ...(!project || nextStatus !== project.status ? { status: nextStatus } : {}),
+        ...(!live || nextStatus !== live.status ? { status: nextStatus } : {}),
         location,
         photoUrl,
       })
