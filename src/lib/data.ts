@@ -202,7 +202,7 @@ export function subscribeDonations(clubId: string, cb: (donations: Donation[]) =
 
 export function subscribeMembers(clubId: string, cb: (members: Member[]) => void, onError: OnError) {
   return onSnapshot(
-    query(collection(db, 'clubs', clubId, 'members'), orderBy('createdAt', 'desc'), limit(1000)),
+    query(collection(db, 'clubs', clubId, 'members'), orderBy('createdAt', 'desc')),
     (snap) => cb(snap.docs.map((d) => toMember(d.id, d.data()))),
     onError,
   )
