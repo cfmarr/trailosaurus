@@ -456,6 +456,7 @@ function TrailRow({ trail, projects, onClick }: { trail: Trail; projects: Projec
       <Paper withBorder radius="md" p="sm" className="tap-card">
         <Group wrap="nowrap" gap="sm">
           <svg width={28} height={10} aria-hidden style={{ flex: 'none' }}>
+            <line x1={2} y1={5} x2={26} y2={5} stroke="#EFE5DB" strokeWidth={7} strokeLinecap="round" />
             <line
               x1={2}
               y1={5}

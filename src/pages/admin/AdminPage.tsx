@@ -142,7 +142,7 @@ function TrailsTab() {
           <UnstyledButton key={t.id} onClick={() => setEditing(t)}>
             <Paper withBorder p="sm" radius="md" className="tap-card">
               <Group wrap="nowrap">
-                <span style={{ width: 14, height: 14, borderRadius: 7, background: t.color, flex: 'none' }} />
+                <span style={{ width: 14, height: 14, borderRadius: 7, background: t.color, flex: 'none', boxShadow: '0 0 0 2px #EFE5DB' }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <Text fw={700} size="sm" truncate>
                     {t.name}
