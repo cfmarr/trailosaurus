@@ -136,7 +136,7 @@ function TopBar({ club }: { club: Club }) {
   return (
     <div className="topbar">
       <Group gap={8} className="chip" wrap="nowrap" renderRoot={(props) => <Link to="/" {...props} />} style={{ textDecoration: 'none', color: 'inherit' }}>
-        <Rings size={30} thickness={5} gap={0} rings={[{ progress: ringProgress(totals), color: RING_COLORS.club }]} />
+        <img src="/logo.svg" alt="" width={34} height={34} style={{ display: 'block' }} />
         <div style={{ lineHeight: 1.05 }}>
           <div className="wordmark" style={{ fontSize: 17 }}>
             trailosaurus

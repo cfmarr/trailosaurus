@@ -30,6 +30,7 @@ export default function SignInPage() {
     <Center mih="100dvh" p="md">
       <Paper withBorder radius="lg" p="xl" w="100%" maw={400}>
         <Stack>
+          <img src="/logo.svg" alt="Trailosaurus logo" width={72} height={72} />
           <div>
             <div className="wordmark" style={{ fontSize: 26 }}>
               trailosaurus

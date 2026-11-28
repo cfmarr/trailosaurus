@@ -37,6 +37,7 @@ export default function AdminPage() {
           <Button component={Link} to="/" variant="subtle" color="gray" leftSection={<IconArrowLeft size={16} />} px={6}>
             Map
           </Button>
+          <img src="/logo.svg" alt="" width={36} height={36} />
           <div>
             <div className="wordmark" style={{ fontSize: 15 }}>
               trailosaurus
