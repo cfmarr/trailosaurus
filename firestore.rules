@@ -1,0 +1,51 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isManager(clubId) {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/clubs/$(clubId)/managers/$(request.auth.token.email));
+    }
+
+    function unchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    match /clubs/{clubId} {
+      allow read: if true;
+      // Money, payout and access fields are only written by Cloud Functions or the console.
+      allow update: if isManager(clubId)
+        && unchanged(['raisedByYear', 'platformFeeBps', 'stripeAccountId', 'stripeChargesEnabled']);
+
+      // Manager access is keyed by email; each person can only check their own entry.
+      match /managers/{email} {
+        allow read: if request.auth != null && request.auth.token.email == email;
+      }
+
+      match /trails/{trailId} {
+        allow read: if true;
+        allow write: if isManager(clubId);
+      }
+
+      match /projects/{projectId} {
+        allow read: if true;
+        allow create: if isManager(clubId)
+          && request.resource.data.raisedCents == 0
+          && request.resource.data.donorCount == 0;
+        allow update: if isManager(clubId) && unchanged(['raisedCents', 'donorCount']);
+        allow delete: if isManager(clubId) && resource.data.raisedCents == 0;
+      }
+
+      match /updates/{updateId} {
+        allow read: if true;
+        allow write: if isManager(clubId);
+      }
+
+      match /donations/{donationId} {
+        allow read: if isManager(clubId);
+        allow write: if false;
+      }
+    }
+  }
+}
