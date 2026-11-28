@@ -20,7 +20,7 @@ import { IconDownload, IconPlus, IconTrash } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { useClubData } from '../../lib/ClubDataContext'
 import { saveMembershipSettings, subscribeMembers } from '../../lib/data'
-import { formatCents } from '../../lib/money'
+import { formatCents, MAX_DONATION_CENTS, MIN_DONATION_CENTS } from '../../lib/money'
 import { memberStatus, membersCsv, newTierId, type MemberStatus } from '../../lib/membership'
 import type { Club, Member, MembershipMode, MembershipTier } from '../../lib/types'
 
@@ -72,8 +72,8 @@ function MembershipSettingsForm({ club }: { club: Club }) {
   const tierError =
     mode === 'trailosaurus' && cleanTiers.length === 0
       ? 'Add at least one membership with a name.'
-      : cleanTiers.some((t) => t.priceCents < 100)
-        ? 'Each membership must cost at least $1.'
+      : cleanTiers.some((t) => t.priceCents < MIN_DONATION_CENTS || t.priceCents > MAX_DONATION_CENTS)
+        ? 'Each membership must cost from $1 to $10,000.'
         : null
 
   const patchTier = (id: string, patch: Partial<TierDraft>) => setTiers((ts) => ts.map((t) => (t.id === id ? { ...t, ...patch } : t)))
@@ -159,7 +159,7 @@ function MembershipSettingsForm({ club }: { club: Club }) {
             <Paper key={t.id} withBorder p="sm" radius="md">
               <Group align="flex-end" wrap="nowrap" gap="xs">
                 <TextInput label="Name" placeholder="Individual" style={{ flex: 2 }} value={t.name} onChange={(e) => patchTier(t.id, { name: e.currentTarget.value })} />
-                <NumberInput label="Price" prefix="$" min={1} decimalScale={2} style={{ flex: 1 }} value={t.price} onChange={(v) => patchTier(t.id, { price: v })} />
+                <NumberInput label="Price" prefix="$" min={1} max={10_000} decimalScale={2} style={{ flex: 1 }} value={t.price} onChange={(v) => patchTier(t.id, { price: v })} />
                 <ActionIcon variant="subtle" color="gray" size="lg" aria-label={`Remove ${t.name || 'membership'}`} onClick={() => setTiers((ts) => ts.filter((x) => x.id !== t.id))}>
                   <IconTrash size={18} />
                 </ActionIcon>
