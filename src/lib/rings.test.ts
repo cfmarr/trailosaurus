@@ -48,6 +48,7 @@ describe('rings', () => {
     expect(closeRingAmount(project({ costCents: 150_000, raisedCents: 138_000 }))).toBe(12_000)
     expect(closeRingAmount(project({ costCents: 150_000, raisedCents: 10_000 }))).toBeNull()
     expect(closeRingAmount(project({ costCents: 1000, raisedCents: 1000 }))).toBeNull()
+    expect(closeRingAmount(project({ costCents: 1000, raisedCents: 950 }))).toBe(100)
   })
 
   it('sorts funding projects by amount left', () => {

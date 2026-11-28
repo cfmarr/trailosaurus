@@ -2,7 +2,7 @@ import { Alert, Badge, Button, Center, Container, Group, Loader, NumberInput, Pa
 import { notifications } from '@mantine/notifications'
 import { IconArrowLeft, IconPlus } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import { RING_COLORS, Rings } from '../../components/Rings'
 import { useClubData } from '../../lib/ClubDataContext'
@@ -19,6 +19,7 @@ import { UpdateFormModal } from './UpdateFormModal'
 export default function AdminPage() {
   const { user, loading, isManager, signOut } = useAuth()
   const { club } = useClubData()
+  const [searchParams] = useSearchParams()
   if (loading) {
     return (
       <Center h="100dvh">
@@ -49,7 +50,7 @@ export default function AdminPage() {
           Sign out
         </Button>
       </Group>
-      <Tabs defaultValue="projects" keepMounted={false}>
+      <Tabs defaultValue={searchParams.has('stripe') ? 'money' : 'projects'} keepMounted={false}>
         <Tabs.List mb="md">
           <Tabs.Tab value="projects">Projects</Tabs.Tab>
           <Tabs.Tab value="trails">Trails</Tabs.Tab>
@@ -198,17 +199,29 @@ function MoneyTab({ club }: { club: Club }) {
   const [donations, setDonations] = useState<Donation[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [connecting, setConnecting] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const stripeReturn = params.get('stripe')
+
   useEffect(() => subscribeDonations(clubId, setDonations, (err) => setError(err.message)), [clubId])
+
+  // Back from Stripe onboarding: re-check the account (and resume onboarding if its link expired).
+  useEffect(() => {
+    if (!stripeReturn) return
+    setParams({}, { replace: true })
+    void connect(stripeReturn === 'refresh')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stripeReturn])
 
   const totals = clubRing(club)
   const fees = (donations ?? []).reduce((s, d) => s + d.feeCents, 0)
 
-  async function connect() {
+  async function connect(redirect = true) {
     setConnecting(true)
     try {
       const result = await connectStripe(clubId)
-      if (result.url) window.location.assign(result.url)
-      else notifications.show({ message: 'Stripe is connected.', color: 'forest' })
+      if (!result.url) notifications.show({ message: 'Stripe is connected.', color: 'forest' })
+      else if (redirect) window.location.assign(result.url)
+      else notifications.show({ message: 'Stripe still needs a few details before donations can start.' })
     } catch (err) {
       notifications.show({ message: err instanceof Error ? err.message : 'Could not reach Stripe', color: 'red' })
     } finally {
@@ -234,7 +247,7 @@ function MoneyTab({ club }: { club: Club }) {
             </Text>
           </div>
           {!club.stripeChargesEnabled && (
-            <Button variant="default" onClick={connect} loading={connecting}>
+            <Button variant="default" onClick={() => connect()} loading={connecting}>
               Connect Stripe
             </Button>
           )}

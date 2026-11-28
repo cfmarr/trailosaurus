@@ -1,3 +1,4 @@
+import { MIN_DONATION_CENTS } from './money'
 import type { Club, Project, Trail } from './types'
 
 export interface RingTotals {
@@ -47,7 +48,7 @@ export const CLOSE_RING_MAX_CENTS = 25_000
 export function closeRingAmount(project: Project): number | null {
   const remaining = ringRemaining(projectRing(project))
   if (remaining <= 0 || remaining > CLOSE_RING_MAX_CENTS) return null
-  return remaining
+  return Math.max(remaining, MIN_DONATION_CENTS)
 }
 
 /** Projects still raising money, the ones closest to closing their ring first. */

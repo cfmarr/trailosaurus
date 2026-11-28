@@ -16,7 +16,7 @@ import { useState } from 'react'
 import { useClubData } from '../lib/ClubDataContext'
 import { startDonation } from '../lib/data'
 import { useEmulators } from '../lib/firebase'
-import { formatCents, parseDollars, platformFeeCents } from '../lib/money'
+import { formatCents, MAX_DONATION_CENTS, MIN_DONATION_CENTS, parseDollars, platformFeeCents } from '../lib/money'
 import {
   clubRing,
   closeRingAmount,
@@ -86,7 +86,7 @@ function DonateForm({
   const [error, setError] = useState<string | null>(null)
 
   const amountCents = choice === 'other' ? parseDollars(custom) : Number(choice)
-  const amountValid = amountCents !== null && amountCents >= 100 && amountCents <= 1_000_000
+  const amountValid = amountCents !== null && amountCents >= MIN_DONATION_CENTS && amountCents <= MAX_DONATION_CENTS
   const feeBps = club?.platformFeeBps ?? 500
   const clubGets = amountValid ? amountCents - platformFeeCents(amountCents, feeBps) : 0
 

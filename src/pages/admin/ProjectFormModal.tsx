@@ -31,6 +31,8 @@ export function ProjectFormModal({ project, onClose }: { project: Project | null
     if (!valid) return
     setSaving(true)
     setError(null)
+    // Only write status when the manager changed it, so a gift that funds the project mid-edit isn't undone.
+    const nextStatus = status === 'funding' && project && cost <= project.raisedCents ? 'funded' : status
     try {
       await saveProject(clubId, project?.id ?? null, {
         title: title.trim(),
@@ -39,7 +41,7 @@ export function ProjectFormModal({ project, onClose }: { project: Project | null
         category,
         trailId,
         costCents: cost,
-        status,
+        ...(!project || nextStatus !== project.status ? { status: nextStatus } : {}),
         location,
         photoUrl,
       })

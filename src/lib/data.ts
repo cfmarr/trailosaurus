@@ -148,7 +148,9 @@ export function subscribeDonations(clubId: string, cb: (donations: Donation[]) =
 }
 
 export type TrailInput = Omit<Trail, 'id' | 'clubId'>
-export type ProjectInput = Omit<Project, 'id' | 'clubId' | 'raisedCents' | 'donorCount' | 'createdAt'>
+export type ProjectInput = Omit<Project, 'id' | 'clubId' | 'raisedCents' | 'donorCount' | 'createdAt' | 'status'> & {
+  status?: Project['status']
+}
 export type UpdateInput = Omit<TrailUpdate, 'id' | 'clubId' | 'createdAt'>
 
 export async function saveTrail(clubId: string, id: string | null, input: TrailInput) {

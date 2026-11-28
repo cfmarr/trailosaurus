@@ -1,3 +1,6 @@
+export const MIN_DONATION_CENTS = 100
+export const MAX_DONATION_CENTS = 1_000_000
+
 export function formatCents(cents: number, opts: { exact?: boolean } = {}): string {
   const dollars = cents / 100
   const wholeDollars = Number.isInteger(dollars)
