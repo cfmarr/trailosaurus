@@ -101,7 +101,8 @@ function SwagModal({ club, item, sellsForMoney, onClose }: { club: Club; item: S
     setSubmitting(true)
     setError(null)
     try {
-      const result = await orderSwag({ clubId: club.id, itemId: item.id, size, payWith, pickupSpot: pickupSpot ?? '', name, email })
+      const expectedPrice = (payWith === 'points' ? item.pointsPrice : item.priceCents) ?? 0
+      const result = await orderSwag({ clubId: club.id, itemId: item.id, size, payWith, pickupSpot: pickupSpot ?? '', name, email, expectedPrice })
       if (result.mode === 'stripe') {
         window.location.assign(result.url)
         return

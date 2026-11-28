@@ -462,6 +462,8 @@ export interface SwagOrderRequest {
   pickupSpot: string
   name: string
   email: string
+  /** Points or cents shown to the buyer. */
+  expectedPrice: number
 }
 
 export type SwagOrderResult = { mode: 'points' | 'fake'; orderId: string } | { mode: 'stripe'; url: string }

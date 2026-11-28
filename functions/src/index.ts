@@ -516,6 +516,8 @@ function parseSwagOrder(data: unknown) {
     pickupSpot: cleanText(d.pickupSpot, 120),
     name: cleanText(d.name, 80),
     email: cleanText(d.email, 200),
+    /** The price the buyer saw, in points or cents; a changed price is refused rather than charged. */
+    expectedPrice: typeof d.expectedPrice === 'number' ? d.expectedPrice : null,
   }
 }
 
@@ -544,11 +546,17 @@ export const orderSwag = onCall({ secrets: [stripeSecretKey] }, async (request) 
     if (typeof pointsPrice !== 'number' || !Number.isInteger(pointsPrice) || pointsPrice < 1) {
       throw new HttpsError('failed-precondition', 'This item cannot be bought with points.')
     }
+    if (input.expectedPrice !== pointsPrice) {
+      throw new HttpsError('failed-precondition', 'The price just changed. Please check it and try again.')
+    }
     if (!uid) throw new HttpsError('unauthenticated', 'Sign in to use your points.')
     const supporterRef = clubRef.collection('supporters').doc(uid)
     const orderRef = clubRef.collection('orders').doc()
     await db.runTransaction(async (tx: Transaction) => {
       const [freshItem, supporter] = await Promise.all([tx.get(itemRef), tx.get(supporterRef)])
+      if (freshItem.get('pointsPrice') !== pointsPrice) {
+        throw new HttpsError('failed-precondition', 'The price just changed. Please check it and try again.')
+      }
       if (((freshItem.get('stock') as number) ?? 0) < 1) {
         throw new HttpsError('failed-precondition', 'Sorry, that item is sold out.')
       }
@@ -586,10 +594,14 @@ export const orderSwag = onCall({ secrets: [stripeSecretKey] }, async (request) 
   ) {
     throw new HttpsError('failed-precondition', 'This item can only be had with points.')
   }
+  if (input.expectedPrice !== priceCents) {
+    throw new HttpsError('failed-precondition', 'The price just changed. Please check it and try again.')
+  }
   if (!input.name) throw new HttpsError('invalid-argument', 'Add your name for pickup.')
   if (!EMAIL_RE.test(input.email)) throw new HttpsError('invalid-argument', 'That email address does not look right.')
+  const { expectedPrice: _seen, ...order } = input
   const record: SwagOrderRecord = {
-    ...input,
+    ...order,
     itemName,
     supporterUid: uid,
     payWith: 'money',
