@@ -18,7 +18,11 @@ function csvCell(value: string | number): string {
 }
 
 export function membersCsv(members: Member[], now = Date.now()): string {
-  const day = (ms: number) => new Date(ms).toISOString().slice(0, 10)
+  // Local dates, matching the member list.
+  const day = (ms: number) => {
+    const d = new Date(ms)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
   const rows = [
     ['Name', 'Email', 'Membership', 'Paid', 'Joined', 'Expires', 'Status'],
     ...members.map((m) => [
