@@ -64,10 +64,16 @@ jobs:
           mode=fake; [ -n "$STRIPE_SECRET_KEY" ] && mode=stripe
           printf 'PAYMENTS_MODE=%s\nAPP_URL=%s\n' "$mode" "${APP_URL:-https://$PROJECT_ID.web.app}" > "functions/.env.$PROJECT_ID"
 
-          # Copy Stripe keys into Secret Manager only when they changed (functions need them to exist).
+          # Copy Stripe keys into Secret Manager only when they changed. Functions need the secrets to
+          # exist, so a missing one gets a random value nobody knows (a guessable one would let anyone
+          # sign fake webhook events).
           for name in STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET; do
-            value="${!name:-unset}"
+            value="${!name}"
             current="$(firebase functions:secrets:access "$name" 2>/dev/null || true)"
+            if [ -z "$value" ]; then
+              [ -n "$current" ] && continue
+              value="unset-$(openssl rand -hex 32)"
+            fi
             if [ "$current" != "$value" ]; then
               printf '%s' "$value" | firebase functions:secrets:set "$name" --data-file=- --force
             fi
