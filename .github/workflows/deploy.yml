@@ -60,8 +60,9 @@ jobs:
           trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
           firebase() { npx firebase "$@" --project "$PROJECT_ID" --non-interactive; }
 
-          # Payments stay off (checkout refuses) until Stripe keys are added to this environment.
-          mode=fake; [ -n "$STRIPE_SECRET_KEY" ] && mode=stripe
+          # Payments stay off (checkout refuses) until both Stripe keys are in this environment;
+          # without the webhook secret, paid checkouts could never be recorded.
+          mode=fake; [ -n "$STRIPE_SECRET_KEY" ] && [ -n "$STRIPE_WEBHOOK_SECRET" ] && mode=stripe
           printf 'PAYMENTS_MODE=%s\nAPP_URL=%s\n' "$mode" "${APP_URL:-https://$PROJECT_ID.web.app}" > "functions/.env.$PROJECT_ID"
 
           # Copy Stripe keys into Secret Manager only when they changed. Functions need the secrets to
