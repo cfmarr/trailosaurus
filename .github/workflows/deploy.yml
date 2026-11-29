@@ -69,9 +69,10 @@ jobs:
           # sign fake webhook events).
           for name in STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET; do
             value="${!name}"
-            current="$(firebase functions:secrets:access "$name" 2>/dev/null || true)"
+            current="$(firebase functions:secrets:access "$name" 2>/dev/null)" || current=""
             if [ -z "$value" ]; then
-              [ -n "$current" ] && continue
+              # No key in GitHub: keep only our own placeholder, replacing any key that was removed.
+              case "$current" in unset-*) continue ;; esac
               value="unset-$(openssl rand -hex 32)"
             fi
             if [ "$current" != "$value" ]; then
