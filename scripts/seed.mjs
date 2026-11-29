@@ -1,15 +1,22 @@
 // Seeds the Firebase emulators with the POTOMBA pilot club, its real trail lines
 // (from OpenStreetMap, see osm-trails.json) and sample projects/updates.
 // Usage: npm run emulators (in another terminal), then npm run seed
+// Staging: SEED_PROJECT_ID=<staging project> with GOOGLE_APPLICATION_CREDENTIALS (see seed-staging.yml).
 import { readFileSync } from 'node:fs'
 import { initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
 
-process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080'
-process.env.FIREBASE_AUTH_EMULATOR_HOST ??= '127.0.0.1:9099'
+const STAGING_PROJECT = process.env.SEED_PROJECT_ID
+if (STAGING_PROJECT && !STAGING_PROJECT.includes('staging')) {
+  throw new Error(`Refusing to seed ${STAGING_PROJECT}: only staging projects can be reset.`)
+}
+if (!STAGING_PROJECT) {
+  process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080'
+  process.env.FIREBASE_AUTH_EMULATOR_HOST ??= '127.0.0.1:9099'
+}
 
-const PROJECT_ID = 'demo-trailosaurus'
+const PROJECT_ID = STAGING_PROJECT || 'demo-trailosaurus'
 const CLUB_ID = 'potomba'
 const MANAGER = { email: 'manager@potomba.test', password: 'trailosaurus', displayName: 'Demo Manager' }
 
@@ -290,7 +297,8 @@ async function ensureManager() {
   }
 }
 
-await ensureManager()
+// Real projects get no password accounts; managers sign in with Google.
+if (!STAGING_PROJECT) await ensureManager()
 const clubRef = db.doc(`clubs/${CLUB_ID}`)
 const batch = db.batch()
 batch.set(clubRef, {
@@ -320,7 +328,7 @@ batch.set(clubRef, {
   stripeAccountId: null,
   stripeChargesEnabled: false,
 })
-for (const email of [MANAGER.email, 'cfmarr@gmail.com']) batch.set(clubRef.collection('managers').doc(email), { email })
+for (const email of STAGING_PROJECT ? ['cfmarr@gmail.com'] : [MANAGER.email, 'cfmarr@gmail.com']) batch.set(clubRef.collection('managers').doc(email), { email })
 for (const { id, ...trail } of trails) batch.set(clubRef.collection('trails').doc(id), { clubId: CLUB_ID, ...trail })
 projects.forEach(({ id, ...project }, i) =>
   batch.set(clubRef.collection('projects').doc(id), {
@@ -336,4 +344,4 @@ for (const { id, ...update } of updates)
 await batch.commit()
 
 console.log(`Seeded club "${CLUB_ID}" with ${trails.length} trails, ${projects.length} projects.`)
-console.log(`Manager sign-in: ${MANAGER.email} / ${MANAGER.password}`)
+if (!STAGING_PROJECT) console.log(`Manager sign-in: ${MANAGER.email} / ${MANAGER.password}`)

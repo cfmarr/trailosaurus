@@ -1,0 +1,11 @@
+name: Release to production
+# Run from the Actions tab ("Run workflow") once staging looks good.
+on:
+  workflow_dispatch:
+jobs:
+  production:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: production
+    secrets: inherit
