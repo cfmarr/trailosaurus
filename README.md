@@ -54,10 +54,14 @@ Deploys are skipped until an environment is set up.
    domains, add any custom domain, plus preview-link domains if you want sign-in there.
 3. **Build → Firestore Database** and **Build → Storage**: create both, in `us-central1`
    (nam5 is fine).
+   Storage rules check Firestore for managers, and CI can't grant that access itself. Open
+   Google Cloud Shell (works in Safari) and run this once, with your project's number from
+   Project settings:
+   `gcloud projects add-iam-policy-binding <project-id> --member=serviceAccount:service-<project-number>@gcp-sa-firebasestorage.iam.gserviceaccount.com --role=roles/firebaserules.firestoreServiceAgent`
 4. **Project settings → General**: add a Web app and copy its config.
 5. **Project settings → Service accounts**: generate a private key. In Google Cloud IAM,
-   give that account *Editor* (or Firebase Admin, Cloud Functions Admin, Cloud Run Admin,
-   Service Account User, Artifact Registry Administrator, Secret Manager Admin).
+   give that account *Editor* **and** *Cloud Run Admin*. Editor alone can't make the
+   functions publicly callable.
 6. **GitHub → Settings → Environments**: create `staging` and `production`. For
    `production`, add yourself as a required reviewer so releases wait for approval.
    - **Secrets:**
