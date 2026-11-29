@@ -18,3 +18,26 @@ jobs:
       - run: npm run build
       - run: npm ci && npm run build
         working-directory: functions
+
+  # Every PR gets a 7-day preview link on the staging project, posted on the PR.
+  preview:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: check
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: staging
+      preview: true
+    secrets: inherit
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+
+  # Merging to main deploys everything (site, rules, functions) to staging.
+  staging:
+    if: github.event_name == 'push'
+    needs: check
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: staging
+    secrets: inherit
