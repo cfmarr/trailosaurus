@@ -96,11 +96,11 @@ export default function MapPage() {
         <div className="panel-scroll" key={project?.id ?? trail?.id ?? 'home'}>
           {returnedFromCheckout && (
             <Paper withBorder p="sm" radius="md" mb="md" bg="forest.9">
-              <Text fw={700}>{returnedFromCheckout === 'joined' ? 'Welcome, new member!' : 'Thank you for chipping in!'}</Text>
+              <Text fw={700}>{returnedFromCheckout === 'joined' ? 'Thanks for joining!' : 'Thank you for chipping in!'}</Text>
               <Text size="sm" c="dimmed">
                 {returnedFromCheckout === 'joined'
-                  ? 'Your membership will show up on the club ring in a moment.'
-                  : 'Your gift will show up on the rings in a moment.'}
+                  ? 'Your membership starts as soon as your payment clears.'
+                  : 'Your gift will show up on the rings as soon as your payment clears.'}
               </Text>
             </Paper>
           )}
