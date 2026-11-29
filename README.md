@@ -31,11 +31,51 @@ Donations use fake payments in the emulators (`PAYMENTS_MODE=fake` in
 `functions/.env.demo-trailosaurus`). Managers sign in at `/sign-in`; the seeded demo manager is
 `manager@potomba.test` / `trailosaurus`.
 
-## Production payments
+## Deploying
 
-Set `PAYMENTS_MODE=stripe` and `APP_URL`, add the `STRIPE_SECRET_KEY` and
-`STRIPE_WEBHOOK_SECRET` secrets, and point a Stripe webhook for `checkout.session.completed` at
-`/stripe/webhook`. Club managers connect a Stripe Express account from **Admin > Money**.
+GitHub Actions use two Firebase projects:
+
+| When | Where | Workflow |
+| --- | --- | --- |
+| Every PR | A 7-day preview link on **staging**, posted on the PR | `ci.yml` |
+| Merge to `main` | Staging: site, rules, storage and functions | `ci.yml` |
+| Actions tab → **Release to production** → Run workflow | Production | `release.yml` |
+| Actions tab → **Reset staging demo data** → Run workflow | Loads the POTOMBA sample club on staging | `seed-staging.yml` |
+
+Preview links share staging's database and functions, so new rules and functions reach a
+preview only after the PR merges and deploys to staging.
+Deploys are skipped until an environment is set up.
+
+### One-time setup (per project: `trailosaurus-staging`, then production)
+
+1. **Firebase console**: create the project on the Blaze plan. Its ID must contain
+   `staging` for the staging one, since the seed refuses other projects.
+2. **Build → Authentication**: enable Google and Email link. Under Settings → Authorized
+   domains, add any custom domain, plus preview-link domains if you want sign-in there.
+3. **Build → Firestore Database** and **Build → Storage**: create both, in `us-central1`
+   (nam5 is fine).
+4. **Project settings → General**: add a Web app and copy its config.
+5. **Project settings → Service accounts**: generate a private key. In Google Cloud IAM,
+   give that account *Editor* (or Firebase Admin, Cloud Functions Admin, Cloud Run Admin,
+   Service Account User, Artifact Registry Administrator, Secret Manager Admin).
+6. **GitHub → Settings → Environments**: create `staging` and `production`. For
+   `production`, add yourself as a required reviewer so releases wait for approval.
+   - **Secrets:**
+     - `FIREBASE_SERVICE_ACCOUNT`: the key JSON.
+     - `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`: test keys on staging, live keys on
+       production. Optional; payments stay off until they are set.
+   - **Variables:**
+     - `FIREBASE_PROJECT_ID`.
+     - The web config: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`,
+       `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`,
+       `VITE_FIREBASE_APP_ID`.
+     - Optional: `APP_URL` (default `https://<project>.web.app`, set
+       `https://trailosaurus.com` on production) and `VITE_CLUB_ID` (default `potomba`).
+7. **Stripe** (Developers → Webhooks): send `checkout.session.completed` and
+   `checkout.session.async_payment_succeeded` to `<APP_URL>/stripe/webhook`. Club managers
+   connect a Stripe Express account from **Admin > Money**.
+8. **Production domain**: in Firebase Hosting → Add custom domain, add `trailosaurus.com`,
+   update its DNS records, and turn off GitHub Pages for this repo.
 
 ## Checks
 
