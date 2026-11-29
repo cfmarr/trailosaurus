@@ -35,7 +35,16 @@ interface TierDraft extends Omit<MembershipTier, 'priceCents'> {
   price: number | string
 }
 
-const isWebUrl = (url: string) => /^https?:\/\/[^\s/]+\.[^\s]+$/.test(url.trim())
+// Same parse as the public card, so a saved link always shows there.
+const isWebUrl = (url: string) => {
+  const s = url.trim()
+  if (!/^https?:\/\/[^\s/]+\.[^\s]+$/.test(s)) return false
+  try {
+    return ['http:', 'https:'].includes(new URL(s).protocol)
+  } catch {
+    return false
+  }
+}
 
 export function MembersTab({ club }: { club: Club }) {
   const { clubId } = useClubData()

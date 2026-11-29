@@ -134,8 +134,8 @@ export default function MapPage() {
 }
 
 const CHECKOUT_RETURN = {
-  donated: { title: 'Thank you for chipping in!', body: 'Your gift will show up on the rings in a moment.' },
-  joined: { title: 'Welcome, new member!', body: 'Your membership will show up on the club ring in a moment.' },
+  donated: { title: 'Thank you for chipping in!', body: 'Your gift will show up on the rings as soon as your payment clears.' },
+  joined: { title: 'Thanks for joining!', body: 'Your membership starts as soon as your payment clears.' },
   ordered: { title: 'Thanks for your order!', body: 'Once your payment clears, it will be waiting at the pickup spot you chose.' },
 }
 
