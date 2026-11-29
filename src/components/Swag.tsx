@@ -21,9 +21,17 @@ export function priceLabel(item: SwagItem): string {
 /** "Swag bag": club gear people can get with points or buy outright, picked up in person. */
 export function SwagBag({ club }: { club: Club }) {
   const { swag } = useClubData()
+  const { user, supporter } = useAuth()
   const [open, setOpen] = useState<SwagItem | null>(null)
   const sellsForMoney = club.stripeChargesEnabled || useEmulators
-  const items = swag.filter((s) => s.active && (s.pointsPrice !== null || (s.priceCents !== null && sellsForMoney)))
+  const balance = pointsBalance(supporter)
+  const signedIn = Boolean(user?.emailVerified)
+  // Items you can get with points now first, then the closest to reach, then cash only, then sold out.
+  const rank = (s: SwagItem) =>
+    s.stock < 1 ? 3 : s.pointsPrice === null ? 2 : signedIn && s.pointsPrice <= balance ? 0 : 1
+  const items = swag
+    .filter((s) => s.active && (s.pointsPrice !== null || (s.priceCents !== null && sellsForMoney)))
+    .toSorted((a, b) => rank(a) - rank(b) || (a.pointsPrice ?? 0) - (b.pointsPrice ?? 0))
   if (items.length === 0) return null
 
   return (
@@ -39,6 +47,7 @@ export function SwagBag({ club }: { club: Club }) {
               <Text size="xs" c="dimmed">
                 {item.stock < 1 ? 'Sold out' : priceLabel(item)}
               </Text>
+              {item.stock > 0 && <PointsTag item={item} balance={balance} signedIn={signedIn} />}
             </Paper>
           </UnstyledButton>
         ))}
@@ -48,6 +57,33 @@ export function SwagBag({ club }: { club: Club }) {
       </Text>
       {open && <SwagModal club={club} item={open} sellsForMoney={sellsForMoney} onClose={() => setOpen(null)} />}
     </Stack>
+  )
+}
+
+function PointsTag({ item, balance, signedIn }: { item: SwagItem; balance: number; signedIn: boolean }) {
+  const props = { size: 'sm', mt: 6, radius: 'sm' } as const
+  if (item.pointsPrice === null) {
+    return (
+      <Badge {...props} color="gray" variant="outline">
+        Cash only
+      </Badge>
+    )
+  }
+  if (!signedIn) {
+    return (
+      <Badge {...props} color="forest" variant="outline">
+        Points eligible
+      </Badge>
+    )
+  }
+  return item.pointsPrice <= balance ? (
+    <Badge {...props} color="forest" variant="filled">
+      Get with points
+    </Badge>
+  ) : (
+    <Badge {...props} color="forest" variant="outline">
+      {formatPoints(item.pointsPrice - balance)} to go
+    </Badge>
   )
 }
 

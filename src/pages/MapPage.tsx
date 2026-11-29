@@ -159,7 +159,7 @@ function TopBar({ club }: { club: Club }) {
       </Group>
       <Group gap={8} wrap="nowrap" style={{ marginRight: 44 }}>
         {user && supporter ? (
-          <Indicator color="blaze" size={14} offset={4} withBorder disabled={!canRedeem}>
+          <Indicator color="#FB7423" size={14} offset={4} withBorder disabled={!canRedeem}>
             <Button
               component={Link}
               to="/account"

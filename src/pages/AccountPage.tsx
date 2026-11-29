@@ -282,7 +282,7 @@ function Profile() {
                 : 'Keep giving to earn more.'}
             </Text>
             {affordable > 0 && (
-              <Badge color="blaze" variant="filled" autoContrast mt={6}>
+              <Badge color="#FB7423" variant="filled" autoContrast mt={6}>
                 {affordable} {affordable === 1 ? 'item' : 'items'} you can get now
               </Badge>
             )}
