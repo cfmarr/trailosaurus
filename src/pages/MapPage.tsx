@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { categoryIcon, CATEGORIES } from '../components/categories'
 import { DonateModal } from '../components/DonateModal'
+import { MembershipCard } from '../components/Membership'
 import { MediaGallery, MediaThumb } from '../components/ProjectMedia'
 import { RingLegend } from '../components/RingLegend'
 import { RING_COLORS, Rings } from '../components/Rings'
@@ -16,6 +17,7 @@ import { coverMedia } from '../lib/media'
 import { formatCents, formatCentsShort } from '../lib/money'
 import {
   clubRing,
+  clubSources,
   closeRingAmount,
   PRESET_AMOUNTS_CENTS,
   projectRing,
@@ -41,8 +43,8 @@ export default function MapPage() {
   const project = projects.find((p) => p.id === projectId) ?? null
   const trail = trails.find((t) => t.id === (trailId ?? project?.trailId)) ?? null
 
-  // Stripe Checkout returns here with ?donated=<session id>; the webhook records the gift.
-  const returnedFromCheckout = searchParams.has('donated')
+  // Stripe Checkout returns with ?donated= or ?joined=<session id>; the webhook records the payment.
+  const returnedFromCheckout = searchParams.has('donated') ? 'donated' : searchParams.has('joined') ? 'joined' : null
   useEffect(() => {
     if (!returnedFromCheckout) return
     const id = setTimeout(() => setSearchParams({}, { replace: true }), 6000)
@@ -96,9 +98,11 @@ export default function MapPage() {
         <div className="panel-scroll" key={project?.id ?? trail?.id ?? 'home'}>
           {returnedFromCheckout && (
             <Paper withBorder p="sm" radius="md" mb="md" bg="forest.9">
-              <Text fw={700}>Thank you for chipping in!</Text>
+              <Text fw={700}>{returnedFromCheckout === 'joined' ? 'Thanks for joining!' : 'Thank you for chipping in!'}</Text>
               <Text size="sm" c="dimmed">
-                Your gift will show up on the rings in a moment.
+                {returnedFromCheckout === 'joined'
+                  ? 'Your membership starts as soon as your payment clears.'
+                  : 'Your gift will show up on the rings as soon as your payment clears.'}
               </Text>
             </Paper>
           )}
@@ -167,6 +171,7 @@ function HomePanel({
   const { club, projects, trails, updates } = useClubData()
   if (!club) return null
   const totals = clubRing(club)
+  const sources = clubSources(club)
   const urgent = projectsByUrgency(projects).slice(0, 5)
   const supporters = projects.reduce((sum, p) => sum + p.donorCount, 0)
   return (
@@ -195,10 +200,17 @@ function HomePanel({
               {formatCents(totals.raisedCents)}
             </Text>
             <Text size="sm" c="dimmed">
-              of {formatCents(totals.goalCents)} · {supporters.toLocaleString()} gifts
+              of {formatCents(totals.goalCents)}
             </Text>
           </div>
         </Group>
+        {(sources.membershipCents > 0 || sources.otherCents > 0) && (
+          <Stack gap={2} mt="sm" className="num">
+            <SourceLine label={`Trailosaurus · ${supporters.toLocaleString()} gifts`} cents={sources.trailosaurusCents} />
+            {sources.membershipCents > 0 && <SourceLine label="Memberships" cents={sources.membershipCents} />}
+            {sources.otherCents > 0 && <SourceLine label="Other fundraising" cents={sources.otherCents} />}
+          </Stack>
+        )}
       </Paper>
 
       {urgent.length > 0 && (
@@ -218,6 +230,8 @@ function HomePanel({
       </Stack>
 
       <UpdatesList updates={updates.slice(0, 4)} projects={projects} onOpenProject={onOpenProject} />
+
+      <MembershipCard club={club} />
     </Stack>
   )
 }
@@ -545,5 +559,18 @@ function BackButton({ onClick, label }: { onClick: () => void; label: string }) 
     <Button variant="subtle" color="gray" size="compact-sm" leftSection={<IconArrowLeft size={16} />} onClick={onClick} style={{ alignSelf: 'flex-start' }}>
       {label}
     </Button>
+  )
+}
+
+function SourceLine({ label, cents }: { label: string; cents: number }) {
+  return (
+    <Group justify="space-between" gap="xs" wrap="nowrap">
+      <Text size="xs" c="dimmed" truncate>
+        {label}
+      </Text>
+      <Text size="xs" fw={700}>
+        {formatCents(cents)}
+      </Text>
+    </Group>
   )
 }

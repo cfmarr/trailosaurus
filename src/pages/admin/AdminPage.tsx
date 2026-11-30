@@ -6,12 +6,13 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import { RING_COLORS, Rings } from '../../components/Rings'
 import { useClubData } from '../../lib/ClubDataContext'
-import { connectStripe, saveClubSettings, subscribeDonations } from '../../lib/data'
+import { connectStripe, saveClubSettings, saveOtherFunds, subscribeDonations } from '../../lib/data'
 import { useEmulators } from '../../lib/firebase'
 import { pathLengthMiles } from '../../lib/geo'
 import { formatCents } from '../../lib/money'
-import { clubRing, projectRing, ringProgress, trailRing } from '../../lib/rings'
+import { clubRing, clubSources, projectRing, ringProgress, trailRing } from '../../lib/rings'
 import type { Club, Donation, Project, Trail, TrailUpdate } from '../../lib/types'
+import { MembersTab } from './MembersTab'
 import { ProjectFormModal } from './ProjectFormModal'
 import { TrailFormModal } from './TrailFormModal'
 import { UpdateFormModal } from './UpdateFormModal'
@@ -56,6 +57,7 @@ export default function AdminPage() {
           <Tabs.Tab value="projects">Projects</Tabs.Tab>
           <Tabs.Tab value="trails">Trails</Tabs.Tab>
           <Tabs.Tab value="news">News</Tabs.Tab>
+          <Tabs.Tab value="members">Members</Tabs.Tab>
           <Tabs.Tab value="money">Money</Tabs.Tab>
           <Tabs.Tab value="club">Club</Tabs.Tab>
         </Tabs.List>
@@ -67,6 +69,9 @@ export default function AdminPage() {
         </Tabs.Panel>
         <Tabs.Panel value="news">
           <NewsTab />
+        </Tabs.Panel>
+        <Tabs.Panel value="members">
+          <MembersTab club={club} />
         </Tabs.Panel>
         <Tabs.Panel value="money">
           <MoneyTab club={club} />
@@ -255,7 +260,8 @@ function MoneyTab({ club }: { club: Club }) {
         </Group>
       </Paper>
       <Text size="sm">
-        {club.goalYear}: <b>{formatCents(totals.raisedCents)}</b> raised of {formatCents(totals.goalCents)}. Fees on the
+        {club.goalYear}: <b>{formatCents(clubSources(club).trailosaurusCents)}</b> raised on Trailosaurus,{' '}
+        {formatCents(totals.raisedCents)} of {formatCents(totals.goalCents)} with memberships and other. Fees on the
         last {donations?.length ?? 0} gifts: {formatCents(fees, { exact: true })}.
       </Text>
       {error && <Alert color="red">{error}</Alert>}
@@ -311,6 +317,10 @@ function ClubTab({ club }: { club: Club }) {
   const [website, setWebsite] = useState(club.website)
   const [goalYear, setGoalYear] = useState<number | string>(club.goalYear)
   const [goal, setGoal] = useState<number | string>(club.yearlyGoalCents / 100)
+  const year = Math.trunc(Number(goalYear)) || club.goalYear
+  const entered = club.otherFundsByYear[String(year)]
+  const [otherDrafts, setOtherDrafts] = useState<Record<string, number | string>>({})
+  const other = otherDrafts[year] ?? (entered?.otherCents ?? 0) / 100
   const [saving, setSaving] = useState(false)
 
   async function save() {
@@ -320,11 +330,15 @@ function ClubTab({ club }: { club: Club }) {
         name: name.trim(),
         shortName: shortName.trim(),
         website: website.trim(),
-        goalYear: Number(goalYear) || club.goalYear,
+        goalYear: year,
         yearlyGoalCents: Math.round((Number(goal) || 0) * 100),
         center: club.center,
         zoom: club.zoom,
       })
+      // Save every year the manager edited, not only the one showing.
+      for (const [y, dollars] of Object.entries({ ...otherDrafts, [year]: other }))
+        await saveOtherFunds(clubId, Number(y), { otherCents: Math.round((Number(dollars) || 0) * 100) })
+      setOtherDrafts({})
       notifications.show({ message: 'Club saved', color: 'forest' })
     } catch (err) {
       notifications.show({ message: err instanceof Error ? err.message : 'Save failed', color: 'red' })
@@ -339,9 +353,18 @@ function ClubTab({ club }: { club: Club }) {
       <TextInput label="Short name" value={shortName} onChange={(e) => setShortName(e.currentTarget.value)} />
       <TextInput label="Website" value={website} onChange={(e) => setWebsite(e.currentTarget.value)} />
       <Group grow>
-        <NumberInput label="Goal year" value={goalYear} onChange={setGoalYear} min={2020} max={2100} />
+        <NumberInput label="Goal year" value={goalYear} onChange={setGoalYear} min={2020} max={2100} decimalScale={0} />
         <NumberInput label="Yearly goal" prefix="$" thousandSeparator="," value={goal} onChange={setGoal} min={0} />
       </Group>
+      <NumberInput
+        label={`Other fundraising in ${year}`}
+        description="Events, grants and sponsors raised outside Trailosaurus. It counts toward the club ring, and no fee is taken on it. Memberships are set on the Members tab."
+        prefix="$"
+        thousandSeparator=","
+        min={0}
+        value={other}
+        onChange={(v) => setOtherDrafts((d) => ({ ...d, [year]: v }))}
+      />
       <Button onClick={save} loading={saving} style={{ alignSelf: 'flex-start' }}>
         Save club
       </Button>

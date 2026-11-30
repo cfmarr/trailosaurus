@@ -33,9 +33,32 @@ export function trailRing(trail: Trail, projects: Project[]): RingTotals {
     )
 }
 
-export function clubRing(club: Club): RingTotals {
+export interface ClubSources {
+  trailosaurusCents: number
+  membershipCents: number
+  otherCents: number
+}
+
+/**
+ * Where this goal year's money came from: gifts here, memberships and other fundraising.
+ * Memberships sold here always count; ones the club enters by hand count unless it sells on Trailosaurus.
+ */
+export function clubSources(club: Club): ClubSources {
+  const year = String(club.goalYear)
+  const other = club.otherFundsByYear[year]
   return {
-    raisedCents: club.raisedByYear[String(club.goalYear)] ?? 0,
+    trailosaurusCents: club.raisedByYear[year] ?? 0,
+    membershipCents:
+      (club.membershipsByYear[year] ?? 0) + (club.membership.mode === 'trailosaurus' ? 0 : (other?.membershipCents ?? 0)),
+    otherCents: other?.otherCents ?? 0,
+  }
+}
+
+/** The club ring tracks all of the club's fundraising, not only Trailosaurus gifts. */
+export function clubRing(club: Club): RingTotals {
+  const s = clubSources(club)
+  return {
+    raisedCents: s.trailosaurusCents + s.membershipCents + s.otherCents,
     goalCents: club.yearlyGoalCents,
   }
 }
