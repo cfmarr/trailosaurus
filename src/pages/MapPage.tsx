@@ -7,11 +7,13 @@ import { useAuth } from '../auth/AuthContext'
 import { categoryIcon, CATEGORIES } from '../components/categories'
 import { DonateModal } from '../components/DonateModal'
 import { MembershipCard } from '../components/Membership'
+import { MediaGallery, MediaThumb } from '../components/ProjectMedia'
 import { RingLegend } from '../components/RingLegend'
 import { RING_COLORS, Rings } from '../components/Rings'
 import { TrailMap } from '../components/TrailMap'
 import { useClubData } from '../lib/ClubDataContext'
 import { pathBounds, pathLengthMiles } from '../lib/geo'
+import { coverMedia } from '../lib/media'
 import { formatCents, formatCentsShort } from '../lib/money'
 import {
   clubRing,
@@ -349,7 +351,9 @@ function ProjectPanel({
   return (
     <Stack gap="lg">
       <BackButton onClick={onBack} label={trail ? trail.name : 'Map'} />
-      {project.photoUrl && <Image src={project.photoUrl} radius="md" h={170} alt="" loading="lazy" />}
+      {project.media.length > 0 && (
+        <MediaGallery key={project.id} media={project.media} initialStage={project.status === 'complete' ? 'done' : 'plan'} />
+      )}
       <div>
         <Group gap={6} mb={4}>
           <Badge variant="light" color="gray" leftSection={<Icon size={14} />}>
@@ -434,6 +438,7 @@ function ProjectPanel({
 function ProjectRow({ project, trail, onClick }: { project: Project; trail?: Trail; onClick: () => void }) {
   const totals = projectRing(project)
   const done = project.status !== 'funding'
+  const cover = coverMedia(project)
   return (
     <UnstyledButton onClick={onClick}>
       <Paper withBorder radius="md" p="sm" className="tap-card">
@@ -457,6 +462,7 @@ function ProjectRow({ project, trail, onClick }: { project: Project; trail?: Tra
                 : `${formatCents(ringRemaining(totals))} to go${trail ? ` · ${trail.name}` : ''}`}
             </Text>
           </div>
+          {cover && <MediaThumb item={cover} size={52} />}
         </Group>
       </Paper>
     </UnstyledButton>

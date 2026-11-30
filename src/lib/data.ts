@@ -2,6 +2,7 @@ import {
   addDoc,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   limit,
   onSnapshot,
@@ -24,6 +25,7 @@ import type {
   MembershipTier,
   OtherFunds,
   Project,
+  ProjectMedia,
   Trail,
   TrailUpdate,
 } from './types'
@@ -104,9 +106,27 @@ export function toProject(id: string, d: DocumentData): Project {
     donorCount: num(d.donorCount),
     location: lngLat(d.location),
     status: d.status === 'funded' || d.status === 'complete' ? d.status : 'funding',
-    photoUrl: typeof d.photoUrl === 'string' ? d.photoUrl : null,
+    media: toMedia(d),
     createdAt: num(d.createdAt),
   }
+}
+
+function toMedia(d: DocumentData): ProjectMedia[] {
+  // Projects saved before galleries had a single photoUrl.
+  if (!Array.isArray(d.media))
+    return typeof d.photoUrl === 'string' ? [{ kind: 'photo', url: d.photoUrl, stage: 'plan', caption: '' }] : []
+  return d.media.flatMap((m: DocumentData): ProjectMedia[] =>
+    m && typeof m.url === 'string'
+      ? [
+          {
+            kind: m.kind === 'video' ? 'video' : 'photo',
+            url: m.url,
+            stage: m.stage === 'done' ? 'done' : 'plan',
+            caption: str(m.caption),
+          },
+        ]
+      : [],
+  )
 }
 
 export function toUpdate(id: string, d: DocumentData): TrailUpdate {
@@ -225,7 +245,7 @@ export async function deleteTrail(clubId: string, id: string) {
 }
 
 export async function saveProject(clubId: string, id: string | null, input: ProjectInput) {
-  if (id) await updateDoc(doc(db, 'clubs', clubId, 'projects', id), { ...input })
+  if (id) await updateDoc(doc(db, 'clubs', clubId, 'projects', id), { ...input, photoUrl: deleteField() })
   else
     await addDoc(collection(db, 'clubs', clubId, 'projects'), {
       ...input,
@@ -270,10 +290,35 @@ export async function saveMembershipSettings(clubId: string, settings: Membershi
   await updateDoc(doc(db, 'clubs', clubId), { membership: settings })
 }
 
+const MAX_PHOTO_PX = 1600
+
+/** Phone photos are often 5+ MB; shrink to WebP before upload so every visitor downloads less. */
+async function shrinkPhoto(file: File): Promise<Blob> {
+  if (typeof createImageBitmap !== 'function' || file.type === 'image/gif' || file.type === 'image/svg+xml') return file
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, MAX_PHOTO_PX / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    bitmap.close()
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.8))
+    return blob && blob.type === 'image/webp' && blob.size < file.size ? blob : file
+  } catch {
+    return file
+  }
+}
+
 export async function uploadPhoto(clubId: string, file: File): Promise<string> {
-  const safeName = file.name.replace(/[^\w.-]+/g, '-').slice(-60)
-  const photoRef = ref(storage, `clubs/${clubId}/photos/${Date.now()}-${safeName}`)
-  await uploadBytes(photoRef, file, { contentType: file.type })
+  const blob = await shrinkPhoto(file)
+  const base = file.name
+    .replace(/\.[^.]*$/, '')
+    .replace(/[^\w-]+/g, '-')
+    .slice(-50)
+  const ext = blob.type === 'image/webp' ? 'webp' : (file.name.split('.').pop() ?? 'jpg')
+  const photoRef = ref(storage, `clubs/${clubId}/photos/${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${base}.${ext}`)
+  await uploadBytes(photoRef, blob, { contentType: blob.type || file.type })
   return getDownloadURL(photoRef)
 }
 
