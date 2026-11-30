@@ -1,6 +1,6 @@
-import { ActionIcon, Badge, Button, Group, Image, Paper, SimpleGrid, Stack, Text, Title, UnstyledButton } from '@mantine/core'
+import { ActionIcon, Badge, Button, Group, Image, Indicator, Paper, SimpleGrid, Stack, Text, Title, UnstyledButton } from '@mantine/core'
 import { useMediaQuery, useViewportSize } from '@mantine/hooks'
-import { IconArrowLeft, IconBike, IconCheck, IconHeartHandshake, IconRun, IconSettings, IconWalk } from '@tabler/icons-react'
+import { IconArrowLeft, IconBike, IconCheck, IconHeartHandshake, IconRun, IconSettings, IconUserCircle, IconWalk } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -15,6 +15,7 @@ import { useClubData } from '../lib/ClubDataContext'
 import { pathBounds, pathLengthMiles } from '../lib/geo'
 import { coverMedia } from '../lib/media'
 import { formatCents, formatCentsShort } from '../lib/money'
+import { affordableSwag, formatPoints, pointsBalance } from '../lib/points'
 import {
   clubRing,
   clubSources,
@@ -43,8 +44,8 @@ export default function MapPage() {
   const project = projects.find((p) => p.id === projectId) ?? null
   const trail = trails.find((t) => t.id === (trailId ?? project?.trailId)) ?? null
 
-  // Stripe Checkout returns with ?donated= or ?joined=<session id>; the webhook records the payment.
-  const returnedFromCheckout = searchParams.has('donated') ? 'donated' : searchParams.has('joined') ? 'joined' : null
+  // Stripe Checkout returns with ?donated=, ?joined= or ?ordered=<session id>; the webhook records the payment.
+  const returnedFromCheckout = (['donated', 'joined', 'ordered'] as const).find((k) => searchParams.has(k)) ?? null
   useEffect(() => {
     if (!returnedFromCheckout) return
     const id = setTimeout(() => setSearchParams({}, { replace: true }), 6000)
@@ -98,11 +99,9 @@ export default function MapPage() {
         <div className="panel-scroll" key={project?.id ?? trail?.id ?? 'home'}>
           {returnedFromCheckout && (
             <Paper withBorder p="sm" radius="md" mb="md" bg="forest.9">
-              <Text fw={700}>{returnedFromCheckout === 'joined' ? 'Thanks for joining!' : 'Thank you for chipping in!'}</Text>
+              <Text fw={700}>{CHECKOUT_RETURN[returnedFromCheckout].title}</Text>
               <Text size="sm" c="dimmed">
-                {returnedFromCheckout === 'joined'
-                  ? 'Your membership starts as soon as your payment clears.'
-                  : 'Your gift will show up on the rings as soon as your payment clears.'}
+                {CHECKOUT_RETURN[returnedFromCheckout].body}
               </Text>
             </Paper>
           )}
@@ -136,8 +135,16 @@ export default function MapPage() {
   )
 }
 
+const CHECKOUT_RETURN = {
+  donated: { title: 'Thank you for chipping in!', body: 'Your gift will show up on the rings as soon as your payment clears.' },
+  joined: { title: 'Thanks for joining!', body: 'Your membership starts as soon as your payment clears.' },
+  ordered: { title: 'Thanks for your order!', body: 'Once your payment clears, it will be waiting at the pickup spot you chose.' },
+}
+
 function TopBar({ club }: { club: Club }) {
-  const { isManager } = useAuth()
+  const { isManager, user, supporter } = useAuth()
+  const { swag } = useClubData()
+  const canRedeem = affordableSwag(swag, pointsBalance(supporter)).length > 0
   const totals = clubRing(club)
   return (
     <div className="topbar">
@@ -152,11 +159,34 @@ function TopBar({ club }: { club: Club }) {
           </Text>
         </div>
       </Group>
-      {isManager && (
-        <ActionIcon component={Link} to="/admin" size="xl" radius="xl" variant="white" aria-label="Manage club" className="raised" style={{ marginRight: 44 }}>
-          <IconSettings size={22} />
-        </ActionIcon>
-      )}
+      <Group gap={8} wrap="nowrap" style={{ marginRight: 44 }}>
+        {user && supporter ? (
+          <Indicator color="#FB7423" size={14} offset={4} withBorder disabled={!canRedeem}>
+            <Button
+              component={Link}
+              to="/account"
+              radius="xl"
+              size="md"
+              variant="white"
+              className="raised"
+              leftSection={<IconUserCircle size={20} />}
+              px="sm"
+              aria-label={`${formatPoints(pointsBalance(supporter))}${canRedeem ? ', enough for swag' : ''}`}
+            >
+              {formatPoints(pointsBalance(supporter))}
+            </Button>
+          </Indicator>
+        ) : (
+          <ActionIcon component={Link} to="/account" size="xl" radius="xl" variant="white" aria-label="Your points" className="raised">
+            <IconUserCircle size={22} />
+          </ActionIcon>
+        )}
+        {isManager && (
+          <ActionIcon component={Link} to="/admin" size="xl" radius="xl" variant="white" aria-label="Manage club" className="raised">
+            <IconSettings size={22} />
+          </ActionIcon>
+        )}
+      </Group>
     </div>
   )
 }

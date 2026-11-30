@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { subscribeClub, subscribeProjects, subscribeTrails, subscribeUpdates } from './data'
-import type { Club, Project, Trail, TrailUpdate } from './types'
+import { subscribeClub, subscribeProjects, subscribeSwag, subscribeTrails, subscribeUpdates } from './data'
+import type { Club, Project, SwagItem, Trail, TrailUpdate } from './types'
 
 interface ClubData {
   clubId: string
@@ -8,6 +8,7 @@ interface ClubData {
   trails: Trail[]
   projects: Project[]
   updates: TrailUpdate[]
+  swag: SwagItem[]
   loading: boolean
   error: string | null
 }
@@ -19,6 +20,7 @@ export function ClubDataProvider({ clubId, children }: { clubId: string; childre
   const [trails, setTrails] = useState<Trail[] | null>(null)
   const [projects, setProjects] = useState<Project[] | null>(null)
   const [updates, setUpdates] = useState<TrailUpdate[]>([])
+  const [swag, setSwag] = useState<SwagItem[]>([])
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -28,6 +30,7 @@ export function ClubDataProvider({ clubId, children }: { clubId: string; childre
       subscribeTrails(clubId, setTrails, onError),
       subscribeProjects(clubId, setProjects, onError),
       subscribeUpdates(clubId, setUpdates, onError),
+      subscribeSwag(clubId, setSwag, onError),
     ]
     return () => unsubs.forEach((u) => u())
   }, [clubId])
@@ -38,6 +41,7 @@ export function ClubDataProvider({ clubId, children }: { clubId: string; childre
     trails: trails ?? [],
     projects: projects ?? [],
     updates,
+    swag,
     loading: club === undefined || trails === null || projects === null,
     error,
   }

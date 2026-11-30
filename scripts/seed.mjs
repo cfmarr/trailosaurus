@@ -19,6 +19,7 @@ if (!STAGING_PROJECT) {
 const PROJECT_ID = STAGING_PROJECT || 'demo-trailosaurus'
 const CLUB_ID = 'potomba'
 const MANAGER = { email: 'manager@potomba.test', password: 'trailosaurus', displayName: 'Demo Manager' }
+const RIDER = { email: 'rider@potomba.test', password: 'trailosaurus', displayName: 'Sam Rider' }
 
 initializeApp({ projectId: PROJECT_ID })
 const db = getFirestore()
@@ -289,16 +290,34 @@ const members = [
 const joinedThisYear = members.filter((m) => new Date(m.createdAt).getFullYear() === year)
 const membershipCents = joinedThisYear.reduce((sum, m) => sum + m.amountCents, 0)
 
-async function ensureManager() {
+async function ensureUser(user) {
   try {
-    return await auth.getUserByEmail(MANAGER.email)
+    return await auth.getUserByEmail(user.email)
   } catch {
-    return auth.createUser({ ...MANAGER, emailVerified: true })
+    return auth.createUser({ ...user, emailVerified: true })
   }
 }
 
 // Real projects get no password accounts; managers sign in with Google.
-if (!STAGING_PROJECT) await ensureManager()
+if (!STAGING_PROJECT) await ensureUser(MANAGER)
+const rider = STAGING_PROJECT ? null : await ensureUser(RIDER)
+
+// Sample swag. Prices and stock are made up for the demo.
+const swag = [
+  ['tee', 'Trail crew tee', 'Soft cotton tee with the POTOMBA logo.', 2_500, 250, ['S', 'M', 'L', 'XL'], 24],
+  ['stickers', 'Sticker pack', 'Three die-cut stickers for your bike, bottle or car.', 500, 40, [], 80],
+  ['hat', 'Trucker hat', 'Mesh-back hat, one size.', 2_800, 300, [], 4],
+  ['bottle', 'Water bottle', '24 oz bottle that fits most cages.', 1_500, 150, [], 30],
+  ['dig-day', 'Dig Day crew shirt', 'Only for points. Thanks for keeping the trails going.', null, 500, ['S', 'M', 'L', 'XL'], 12],
+].map(([id, name, description, priceCents, pointsPrice, sizes, stock], i) => ({
+  id, name, description, priceCents, pointsPrice, sizes, stock, active: true, sortOrder: i, photoUrl: null,
+}))
+const pickupSpots = ['Trail work days at the Silver Lake trailhead', 'POTOMBA table at Tuesday club rides']
+// The demo rider gave $185 and redeemed a sticker pack (40 pts).
+const riderGifts = [
+  ['rider-gift-1', 'kiosk', 10_000, 30],
+  ['rider-gift-2', 'bridge', 8_500, 12],
+]
 const clubRef = db.doc(`clubs/${CLUB_ID}`)
 const batch = db.batch()
 batch.set(clubRef, {
@@ -324,6 +343,7 @@ batch.set(clubRef, {
   },
   membershipsByYear: { [String(year)]: membershipCents },
   memberCountByYear: { [String(year)]: joinedThisYear.length },
+  swagPickupSpots: pickupSpots,
   platformFeeBps: 500,
   stripeAccountId: null,
   stripeChargesEnabled: false,
@@ -361,10 +381,31 @@ projects.forEach(({ id, ...project }, i) =>
     ...project,
   }),
 )
+for (const { id, ...item } of swag) batch.set(clubRef.collection('swag').doc(id), { clubId: CLUB_ID, ...item })
+if (rider) {
+  for (const [id, projectKey, amountCents, daysAgo] of riderGifts) {
+    const projectId = projects.find((p) => p.id.includes(projectKey))?.id ?? projects[0].id
+    batch.set(clubRef.collection('donations').doc(id), {
+      clubId: CLUB_ID, projectId, amountCents, feeCents: Math.round(amountCents * 0.05), donorName: RIDER.displayName,
+      donorEmail: RIDER.email, message: '', mode: 'fake', supporterUid: rider.uid, createdAt: now - daysAgo * day,
+    })
+  }
+  batch.set(clubRef.collection('supporters').doc(rider.uid), {
+    uid: rider.uid, name: RIDER.displayName, email: RIDER.email, pointsEarned: 185, pointsSpent: 40, createdAt: now - 30 * day,
+  })
+  batch.set(clubRef.collection('orders').doc('rider-order-1'), {
+    clubId: CLUB_ID, itemId: 'stickers', itemName: 'Sticker pack', size: '', payWith: 'points', pointsSpent: 40,
+    amountCents: 0, feeCents: 0, name: RIDER.displayName, email: RIDER.email, pickupSpot: pickupSpots[1],
+    supporterUid: rider.uid, status: 'ready', mode: 'points', createdAt: now - 5 * day,
+  })
+}
 for (const { id, ...member } of members) batch.set(clubRef.collection('members').doc(id), member)
 for (const { id, ...update } of updates)
   batch.set(clubRef.collection('updates').doc(id), { clubId: CLUB_ID, photoUrl: null, ...update })
 await batch.commit()
 
 console.log(`Seeded club "${CLUB_ID}" with ${trails.length} trails, ${projects.length} projects.`)
-if (!STAGING_PROJECT) console.log(`Manager sign-in: ${MANAGER.email} / ${MANAGER.password}`)
+if (!STAGING_PROJECT) {
+  console.log(`Manager sign-in: ${MANAGER.email} / ${MANAGER.password}`)
+  console.log(`Trail user sign-in: ${RIDER.email} / ${RIDER.password}`)
+}

@@ -9,6 +9,7 @@ const member = (over: Partial<Member>): Member => ({
   clubId: 'c',
   tierId: 't',
   tierName: 'Individual',
+  supporterUid: null,
   amountCents: 3500,
   feeCents: 175,
   name: 'Pat',

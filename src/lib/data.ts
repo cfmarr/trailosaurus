@@ -10,6 +10,7 @@ import {
   query,
   setDoc,
   updateDoc,
+  where,
   type DocumentData,
 } from 'firebase/firestore'
 import { httpsCallable } from 'firebase/functions'
@@ -25,6 +26,9 @@ import type {
   MembershipTier,
   OtherFunds,
   Project,
+  Supporter,
+  SwagItem,
+  SwagOrder,
   ProjectMedia,
   Trail,
   TrailUpdate,
@@ -72,6 +76,9 @@ export function toClub(id: string, d: DocumentData): Club {
     membership: toMembershipSettings(d.membership),
     membershipsByYear: numMap(d.membershipsByYear),
     memberCountByYear: numMap(d.memberCountByYear),
+    swagPickupSpots: Array.isArray(d.swagPickupSpots)
+      ? d.swagPickupSpots.filter((s: unknown): s is string => typeof s === 'string')
+      : [],
     platformFeeBps: num(d.platformFeeBps, 500),
     stripeAccountId: typeof d.stripeAccountId === 'string' ? d.stripeAccountId : null,
     stripeChargesEnabled: d.stripeChargesEnabled === true,
@@ -152,6 +159,7 @@ function toDonation(id: string, d: DocumentData): Donation {
     donorEmail: str(d.donorEmail),
     message: str(d.message),
     mode: d.mode === 'stripe' ? 'stripe' : 'fake',
+    supporterUid: typeof d.supporterUid === 'string' ? d.supporterUid : null,
     createdAt: num(d.createdAt),
   }
 }
@@ -167,8 +175,53 @@ function toMember(id: string, d: DocumentData): Member {
     name: str(d.name),
     email: str(d.email),
     mode: d.mode === 'stripe' ? 'stripe' : 'fake',
+    supporterUid: typeof d.supporterUid === 'string' ? d.supporterUid : null,
     createdAt: num(d.createdAt),
     expiresAt: num(d.expiresAt),
+  }
+}
+
+function toSupporter(uid: string, d: DocumentData): Supporter {
+  return { uid, name: str(d.name), email: str(d.email), pointsEarned: num(d.pointsEarned), pointsSpent: num(d.pointsSpent) }
+}
+
+const optionalNum = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+
+export function toSwagItem(id: string, d: DocumentData): SwagItem {
+  return {
+    id,
+    clubId: str(d.clubId),
+    name: str(d.name, 'Swag'),
+    description: str(d.description),
+    photoUrl: typeof d.photoUrl === 'string' ? d.photoUrl : null,
+    priceCents: optionalNum(d.priceCents),
+    pointsPrice: optionalNum(d.pointsPrice),
+    sizes: Array.isArray(d.sizes) ? d.sizes.filter((s: unknown): s is string => typeof s === 'string') : [],
+    stock: num(d.stock),
+    active: d.active !== false,
+    sortOrder: num(d.sortOrder),
+  }
+}
+
+function toSwagOrder(id: string, d: DocumentData): SwagOrder {
+  return {
+    id,
+    clubId: str(d.clubId),
+    itemId: str(d.itemId),
+    itemName: str(d.itemName),
+    size: str(d.size),
+    payWith: d.payWith === 'points' ? 'points' : 'money',
+    pointsSpent: num(d.pointsSpent),
+    amountCents: num(d.amountCents),
+    feeCents: num(d.feeCents),
+    name: str(d.name),
+    email: str(d.email),
+    pickupSpot: str(d.pickupSpot),
+    supporterUid: typeof d.supporterUid === 'string' ? d.supporterUid : null,
+    status: d.status === 'picked_up' ? 'picked_up' : 'ready',
+    oversold: d.oversold === true,
+    mode: d.mode === 'stripe' || d.mode === 'points' ? d.mode : 'fake',
+    createdAt: num(d.createdAt),
   }
 }
 
@@ -226,6 +279,63 @@ export function subscribeMembers(clubId: string, cb: (members: Member[]) => void
     (snap) => cb(snap.docs.map((d) => toMember(d.id, d.data()))),
     onError,
   )
+}
+
+export function subscribeSwag(clubId: string, cb: (items: SwagItem[]) => void, onError: OnError) {
+  return onSnapshot(
+    collection(db, 'clubs', clubId, 'swag'),
+    (snap) =>
+      cb(
+        snap.docs
+          .map((d) => toSwagItem(d.id, d.data()))
+          .toSorted((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)),
+      ),
+    onError,
+  )
+}
+
+export function subscribeOrders(clubId: string, cb: (orders: SwagOrder[]) => void, onError: OnError) {
+  return onSnapshot(
+    query(collection(db, 'clubs', clubId, 'orders'), orderBy('createdAt', 'desc')),
+    (snap) => cb(snap.docs.map((d) => toSwagOrder(d.id, d.data()))),
+    onError,
+  )
+}
+
+export function subscribeSupporter(clubId: string, uid: string, cb: (s: Supporter | null) => void, onError: OnError) {
+  return onSnapshot(
+    doc(db, 'clubs', clubId, 'supporters', uid),
+    (snap) => cb(snap.exists() ? toSupporter(snap.id, snap.data()) : null),
+    onError,
+  )
+}
+
+export interface MyActivity {
+  donations: Donation[]
+  members: Member[]
+  orders: SwagOrder[]
+}
+
+/** A signed-in user's own gifts, memberships and swag orders (rules only allow their own). */
+export function subscribeMyActivity(clubId: string, uid: string, cb: (a: MyActivity) => void, onError: OnError) {
+  const latest: MyActivity = { donations: [], members: [], orders: [] }
+  const mine = (name: string) => query(collection(db, 'clubs', clubId, name), where('supporterUid', '==', uid))
+  const newestFirst = <T extends { createdAt: number }>(rows: T[]) => rows.toSorted((a, b) => b.createdAt - a.createdAt)
+  const unsubs = [
+    onSnapshot(mine('donations'), (snap) => {
+      latest.donations = newestFirst(snap.docs.map((d) => toDonation(d.id, d.data())))
+      cb({ ...latest })
+    }, onError),
+    onSnapshot(mine('members'), (snap) => {
+      latest.members = newestFirst(snap.docs.map((d) => toMember(d.id, d.data())))
+      cb({ ...latest })
+    }, onError),
+    onSnapshot(mine('orders'), (snap) => {
+      latest.orders = newestFirst(snap.docs.map((d) => toSwagOrder(d.id, d.data())))
+      cb({ ...latest })
+    }, onError),
+  ]
+  return () => unsubs.forEach((u) => u())
 }
 
 export type TrailInput = Omit<Trail, 'id' | 'clubId'>
@@ -288,6 +398,29 @@ export async function saveOtherFunds(clubId: string, year: number, funds: Partia
 
 export async function saveMembershipSettings(clubId: string, settings: MembershipSettings) {
   await updateDoc(doc(db, 'clubs', clubId), { membership: settings })
+}
+
+export type SwagItemInput = Omit<SwagItem, 'id' | 'clubId'>
+
+/** On edits, `stock` is only written when the manager changed it, so orders placed meanwhile aren't undone. */
+export async function saveSwagItem(clubId: string, id: string | null, input: SwagItemInput, stockChanged = true) {
+  if (id) {
+    const { stock, ...rest } = input
+    await updateDoc(doc(db, 'clubs', clubId, 'swag', id), stockChanged ? { ...rest, stock } : rest)
+  }
+  else await addDoc(collection(db, 'clubs', clubId, 'swag'), { ...input, clubId })
+}
+
+export async function deleteSwagItem(clubId: string, id: string) {
+  await deleteDoc(doc(db, 'clubs', clubId, 'swag', id))
+}
+
+export async function saveSwagPickupSpots(clubId: string, spots: string[]) {
+  await updateDoc(doc(db, 'clubs', clubId), { swagPickupSpots: spots })
+}
+
+export async function setOrderStatus(clubId: string, orderId: string, status: SwagOrder['status']) {
+  await updateDoc(doc(db, 'clubs', clubId, 'orders', orderId), { status })
 }
 
 const MAX_PHOTO_PX = 1600
@@ -357,5 +490,30 @@ export type MembershipResult = { mode: 'fake'; expiresAt: number } | { mode: 'st
 
 export async function startMembership(request: MembershipRequest): Promise<MembershipResult> {
   const call = httpsCallable<MembershipRequest, MembershipResult>(functions, 'startMembership')
+  return (await call(request)).data
+}
+
+/** Creates the signed-in user's points record and claims earlier gifts made with the same email. */
+export async function syncSupporter(clubId: string): Promise<{ claimed: number }> {
+  const call = httpsCallable<{ clubId: string }, { claimed: number }>(functions, 'syncSupporter')
+  return (await call({ clubId })).data
+}
+
+export interface SwagOrderRequest {
+  clubId: string
+  itemId: string
+  size: string
+  payWith: 'points' | 'money'
+  pickupSpot: string
+  name: string
+  email: string
+  /** Points or cents shown to the buyer. */
+  expectedPrice: number
+}
+
+export type SwagOrderResult = { mode: 'points' | 'fake'; orderId: string } | { mode: 'stripe'; url: string }
+
+export async function orderSwag(request: SwagOrderRequest): Promise<SwagOrderResult> {
+  const call = httpsCallable<SwagOrderRequest, SwagOrderResult>(functions, 'orderSwag')
   return (await call(request)).data
 }

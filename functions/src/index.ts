@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase-admin/app'
 import { FieldValue, getFirestore, type DocumentSnapshot, type Transaction } from 'firebase-admin/firestore'
-import { HttpsError, onCall, onRequest } from 'firebase-functions/https'
+import { HttpsError, onCall, onRequest, type CallableRequest } from 'firebase-functions/https'
 import { defineSecret, defineString } from 'firebase-functions/params'
 import Stripe from 'stripe'
 
@@ -27,6 +27,8 @@ interface DonationInput {
   donorName: string
   donorEmail: string
   message: string
+  /** Signed-in giver who earns points, if any. */
+  supporterUid?: string | null
 }
 
 function stripeClient(): Stripe {
@@ -67,6 +69,25 @@ function parseDonationInput(data: unknown): DonationInput {
   }
 }
 
+/** Every whole dollar given or spent on a membership earns one point. */
+function pointsFor(cents: number): number {
+  return Math.max(0, Math.floor(cents / 100))
+}
+
+/** Points only go to accounts with a verified email, since gifts are later matched by email. */
+function verifiedUid(request: CallableRequest): string | null {
+  return request.auth && request.auth.token.email_verified === true ? request.auth.uid : null
+}
+
+function awardPoints(tx: Transaction, clubId: string, uid: string | null | undefined, cents: number) {
+  if (!uid) return
+  tx.set(
+    db.doc(`clubs/${clubId}/supporters/${uid}`),
+    { uid, pointsEarned: FieldValue.increment(pointsFor(cents)) },
+    { merge: true },
+  )
+}
+
 function feeFor(amountCents: number, club: DocumentSnapshot): number {
   const feeBps = club.get('platformFeeBps')
   return Math.round((amountCents * (typeof feeBps === 'number' ? feeBps : DEFAULT_FEE_BPS)) / 10_000)
@@ -102,6 +123,7 @@ async function recordDonation(
     const now = Date.now()
     tx.set(donationRef, {
       ...input,
+      supporterUid: input.supporterUid ?? null,
       feeCents: feeCents ?? feeFor(input.amountCents, club),
       mode,
       createdAt: now,
@@ -116,6 +138,7 @@ async function recordDonation(
     tx.update(clubRef, {
       [`raisedByYear.${new Date(now).getFullYear()}`]: FieldValue.increment(input.amountCents),
     })
+    awardPoints(tx, input.clubId, input.supporterUid, input.amountCents)
     return { ringClosed }
   })
 }
@@ -130,6 +153,7 @@ interface MembershipInput {
 interface MembershipRecord extends MembershipInput {
   tierName: string
   amountCents: number
+  supporterUid: string | null
 }
 
 function parseMembershipInput(data: unknown): MembershipInput {
@@ -191,6 +215,7 @@ async function recordMembership(
       [`membershipsByYear.${year}`]: FieldValue.increment(input.amountCents),
       [`memberCountByYear.${year}`]: FieldValue.increment(1),
     })
+    awardPoints(tx, input.clubId, input.supporterUid, input.amountCents)
     return { expiresAt }
   })
 }
@@ -201,7 +226,12 @@ export const startMembership = onCall({ secrets: [stripeSecretKey] }, async (req
   const club = await db.doc(`clubs/${input.clubId}`).get()
   if (!club.exists) throw new HttpsError('not-found', 'Club not found.')
   const tier = findTier(club, input.tierId)
-  const record: MembershipRecord = { ...input, tierName: tier.name, amountCents: tier.priceCents }
+  const record: MembershipRecord = {
+    ...input,
+    tierName: tier.name,
+    amountCents: tier.priceCents,
+    supporterUid: verifiedUid(request),
+  }
 
   if (paymentsMode.value() !== 'stripe') {
     if (process.env.FUNCTIONS_EMULATOR !== 'true') {
@@ -242,6 +272,7 @@ export const startMembership = onCall({ secrets: [stripeSecretKey] }, async (req
       tierId: input.tierId,
       tierName: tier.name,
       memberName: input.name,
+      supporterUid: record.supporterUid ?? '',
       feeCents: String(feeCents),
     },
     success_url: `${appUrl.value()}/?joined={CHECKOUT_SESSION_ID}`,
@@ -255,7 +286,7 @@ export const startMembership = onCall({ secrets: [stripeSecretKey] }, async (req
  * caller is sent to Stripe Checkout and the webhook records it once paid.
  */
 export const startDonation = onCall({ secrets: [stripeSecretKey] }, async (request) => {
-  const input = parseDonationInput(request.data)
+  const input = { ...parseDonationInput(request.data), supporterUid: verifiedUid(request) }
   const clubRef = db.doc(`clubs/${input.clubId}`)
   const [club, project] = await Promise.all([
     clubRef.get(),
@@ -308,6 +339,7 @@ export const startDonation = onCall({ secrets: [stripeSecretKey] }, async (reque
       projectId: input.projectId,
       donorName: input.donorName,
       message: input.message,
+      supporterUid: input.supporterUid ?? '',
       feeCents: String(feeCents),
     },
     success_url: `${returnUrl}?donated={CHECKOUT_SESSION_ID}`,
@@ -334,7 +366,26 @@ export const stripeWebhook = onRequest(
     if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
       const session = event.data.object
       const meta = session.metadata ?? {}
-      if (session.payment_status === 'paid' && meta.kind === 'membership' && meta.clubId && meta.tierId) {
+      if (session.payment_status === 'paid' && meta.kind === 'swag' && meta.clubId && meta.itemId) {
+        await recordSwagOrder(
+          session.id,
+          {
+            clubId: meta.clubId,
+            itemId: meta.itemId,
+            itemName: meta.itemName ?? '',
+            size: meta.size ?? '',
+            pickupSpot: meta.pickupSpot ?? '',
+            name: meta.buyerName ?? '',
+            email: session.customer_details?.email ?? '',
+            supporterUid: meta.supporterUid || null,
+            payWith: 'money',
+            amountCents: session.amount_total ?? 0,
+            pointsSpent: 0,
+          },
+          'stripe',
+          meta.feeCents ? Number(meta.feeCents) : undefined,
+        )
+      } else if (session.payment_status === 'paid' && meta.kind === 'membership' && meta.clubId && meta.tierId) {
         await recordMembership(
           session.id,
           {
@@ -344,6 +395,7 @@ export const stripeWebhook = onRequest(
             name: meta.memberName ?? '',
             email: session.customer_details?.email ?? '',
             amountCents: session.amount_total ?? 0,
+            supporterUid: meta.supporterUid || null,
           },
           'stripe',
           meta.feeCents ? Number(meta.feeCents) : undefined,
@@ -358,6 +410,7 @@ export const stripeWebhook = onRequest(
             donorName: meta.donorName ?? '',
             donorEmail: session.customer_details?.email ?? '',
             message: meta.message ?? '',
+            supporterUid: meta.supporterUid || null,
           },
           'stripe',
           meta.feeCents ? Number(meta.feeCents) : undefined,
@@ -367,6 +420,245 @@ export const stripeWebhook = onRequest(
     res.json({ received: true })
   },
 )
+
+/**
+ * Creates the signed-in user's points record for a club and claims earlier gifts and
+ * memberships made with the same (verified) email, so giving before signing up still counts.
+ */
+export const syncSupporter = onCall(async (request) => {
+  const clubId = cleanText((request.data as { clubId?: unknown })?.clubId, 100)
+  const uid = verifiedUid(request)
+  const email = request.auth?.token.email
+  if (!uid || !email) throw new HttpsError('unauthenticated', 'Sign in with a verified email first.')
+  const clubRef = db.doc(`clubs/${clubId}`)
+  const emails = [...new Set([email, email.toLowerCase()])]
+  const [club, donations, members] = await Promise.all([
+    clubRef.get(),
+    clubRef.collection('donations').where('donorEmail', 'in', emails).limit(500).get(),
+    clubRef.collection('members').where('email', 'in', emails).limit(500).get(),
+  ])
+  if (!club.exists) throw new HttpsError('not-found', 'Club not found.')
+  const supporterRef = clubRef.collection('supporters').doc(uid)
+  const candidates = [...donations.docs, ...members.docs].filter((d) => !d.get('supporterUid')).map((d) => d.ref)
+  return db.runTransaction(async (tx: Transaction) => {
+    const [supporter, ...docs] = await Promise.all([tx.get(supporterRef), ...candidates.map((ref) => tx.get(ref))])
+    const unclaimed = docs.filter((d) => d.exists && !d.get('supporterUid'))
+    const points = unclaimed.reduce((sum, d) => sum + pointsFor((d.get('amountCents') as number) ?? 0), 0)
+    for (const d of unclaimed) tx.update(d.ref, { supporterUid: uid })
+    tx.set(
+      supporterRef,
+      {
+        uid,
+        email,
+        name: cleanText(request.auth?.token.name, 80) || (supporter.get('name') as string | undefined) || '',
+        pointsEarned: FieldValue.increment(points),
+        ...(supporter.exists ? {} : { pointsSpent: 0, createdAt: Date.now() }),
+      },
+      { merge: true },
+    )
+    return { claimed: unclaimed.length }
+  })
+})
+
+interface SwagOrderRecord {
+  clubId: string
+  itemId: string
+  itemName: string
+  size: string
+  pickupSpot: string
+  name: string
+  email: string
+  supporterUid: string | null
+  payWith: 'points' | 'money'
+  amountCents: number
+  pointsSpent: number
+}
+
+/** Records a paid swag order and takes it out of stock. Idempotent on orderId. */
+async function recordSwagOrder(
+  orderId: string,
+  input: SwagOrderRecord,
+  mode: 'fake' | 'stripe',
+  feeCents?: number,
+): Promise<void> {
+  const clubRef = db.doc(`clubs/${input.clubId}`)
+  const orderRef = clubRef.collection('orders').doc(orderId)
+  const itemRef = clubRef.collection('swag').doc(input.itemId)
+  await db.runTransaction(async (tx: Transaction) => {
+    const [club, item, existing] = await Promise.all([tx.get(clubRef), tx.get(itemRef), tx.get(orderRef)])
+    if (existing.exists) return
+    if (!club.exists) throw new HttpsError('not-found', 'Club not found.')
+    // Someone else may have taken the last one while this buyer was in Checkout; flag it for the club.
+    const oversold = !item.exists || ((item.get('stock') as number) ?? 0) < 1
+    tx.set(orderRef, {
+      ...input,
+      feeCents: feeCents ?? feeFor(input.amountCents, club),
+      status: 'ready',
+      oversold,
+      mode,
+      createdAt: Date.now(),
+    })
+    if (!oversold) tx.update(itemRef, { stock: FieldValue.increment(-1) })
+  })
+}
+
+function parseSwagOrder(data: unknown) {
+  const d = (data ?? {}) as Record<string, unknown>
+  const clubId = cleanText(d.clubId, 100)
+  const itemId = cleanText(d.itemId, 100)
+  if (!clubId || !itemId) throw new HttpsError('invalid-argument', 'Pick an item.')
+  const payWith = d.payWith === 'points' ? ('points' as const) : ('money' as const)
+  return {
+    clubId,
+    itemId,
+    payWith,
+    size: cleanText(d.size, 40),
+    pickupSpot: cleanText(d.pickupSpot, 120),
+    name: cleanText(d.name, 80),
+    email: cleanText(d.email, 200),
+    /** The price the buyer saw, in points or cents; a changed price is refused rather than charged. */
+    expectedPrice: typeof d.expectedPrice === 'number' ? d.expectedPrice : null,
+  }
+}
+
+/** Orders swag for pickup, paid with points (instantly) or money (fake or Stripe Checkout). */
+export const orderSwag = onCall({ secrets: [stripeSecretKey] }, async (request) => {
+  const input = parseSwagOrder(request.data)
+  const clubRef = db.doc(`clubs/${input.clubId}`)
+  const itemRef = clubRef.collection('swag').doc(input.itemId)
+  const [club, item] = await Promise.all([clubRef.get(), itemRef.get()])
+  if (!club.exists || !item.exists || item.get('active') === false) {
+    throw new HttpsError('not-found', 'That item is no longer available.')
+  }
+  if (((item.get('stock') as number) ?? 0) < 1) throw new HttpsError('failed-precondition', 'Sorry, that item is sold out.')
+  const sizes = (item.get('sizes') as unknown[] | undefined) ?? []
+  if (sizes.length > 0 && !sizes.includes(input.size)) throw new HttpsError('invalid-argument', 'Pick a size.')
+  if (sizes.length === 0) input.size = ''
+  const spots = (club.get('swagPickupSpots') as unknown[] | undefined) ?? []
+  if (spots.length > 0 && !spots.includes(input.pickupSpot)) {
+    throw new HttpsError('invalid-argument', 'Pick where to get it.')
+  }
+  const uid = verifiedUid(request)
+  const itemName = (item.get('name') as string) ?? 'Swag'
+
+  if (input.payWith === 'points') {
+    const pointsPrice = item.get('pointsPrice')
+    if (typeof pointsPrice !== 'number' || !Number.isInteger(pointsPrice) || pointsPrice < 1) {
+      throw new HttpsError('failed-precondition', 'This item cannot be bought with points.')
+    }
+    if (input.expectedPrice !== pointsPrice) {
+      throw new HttpsError('failed-precondition', 'The price just changed. Please check it and try again.')
+    }
+    if (!uid) throw new HttpsError('unauthenticated', 'Sign in to use your points.')
+    const supporterRef = clubRef.collection('supporters').doc(uid)
+    const orderRef = clubRef.collection('orders').doc()
+    await db.runTransaction(async (tx: Transaction) => {
+      const [freshItem, supporter] = await Promise.all([tx.get(itemRef), tx.get(supporterRef)])
+      if (freshItem.get('pointsPrice') !== pointsPrice) {
+        throw new HttpsError('failed-precondition', 'The price just changed. Please check it and try again.')
+      }
+      if (((freshItem.get('stock') as number) ?? 0) < 1) {
+        throw new HttpsError('failed-precondition', 'Sorry, that item is sold out.')
+      }
+      const balance = ((supporter.get('pointsEarned') as number) ?? 0) - ((supporter.get('pointsSpent') as number) ?? 0)
+      if (balance < pointsPrice) throw new HttpsError('failed-precondition', 'You do not have enough points yet.')
+      tx.set(orderRef, {
+        clubId: input.clubId,
+        itemId: input.itemId,
+        itemName,
+        size: input.size,
+        pickupSpot: input.pickupSpot,
+        name: input.name || ((supporter.get('name') as string) ?? ''),
+        email: request.auth?.token.email ?? '',
+        supporterUid: uid,
+        payWith: 'points',
+        amountCents: 0,
+        pointsSpent: pointsPrice,
+        feeCents: 0,
+        status: 'ready',
+        mode: 'points',
+        createdAt: Date.now(),
+      })
+      tx.update(supporterRef, { pointsSpent: FieldValue.increment(pointsPrice) })
+      tx.update(itemRef, { stock: FieldValue.increment(-1) })
+    })
+    return { mode: 'points' as const, orderId: orderRef.id }
+  }
+
+  const priceCents = item.get('priceCents')
+  if (
+    typeof priceCents !== 'number' ||
+    !Number.isInteger(priceCents) ||
+    priceCents < MIN_DONATION_CENTS ||
+    priceCents > MAX_DONATION_CENTS
+  ) {
+    throw new HttpsError('failed-precondition', 'This item can only be had with points.')
+  }
+  if (input.expectedPrice !== priceCents) {
+    throw new HttpsError('failed-precondition', 'The price just changed. Please check it and try again.')
+  }
+  if (!input.name) throw new HttpsError('invalid-argument', 'Add your name for pickup.')
+  if (!EMAIL_RE.test(input.email)) throw new HttpsError('invalid-argument', 'That email address does not look right.')
+  const { expectedPrice: _seen, ...order } = input
+  const record: SwagOrderRecord = {
+    ...order,
+    itemName,
+    supporterUid: uid,
+    payWith: 'money',
+    amountCents: priceCents,
+    pointsSpent: 0,
+  }
+
+  if (paymentsMode.value() !== 'stripe') {
+    if (process.env.FUNCTIONS_EMULATOR !== 'true') {
+      throw new HttpsError('failed-precondition', 'Swag sales are not enabled yet.')
+    }
+    const orderId = clubRef.collection('orders').doc().id
+    await recordSwagOrder(orderId, record, 'fake')
+    return { mode: 'fake' as const, orderId }
+  }
+
+  const accountId = club.get('stripeAccountId') as string | null
+  if (!accountId || !club.get('stripeChargesEnabled')) {
+    throw new HttpsError('failed-precondition', 'This club is not accepting payments yet.')
+  }
+  const feeCents = feeFor(priceCents, club)
+  const session = await stripeClient().checkout.sessions.create({
+    mode: 'payment',
+    customer_email: input.email,
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: 'usd',
+          unit_amount: priceCents,
+          product_data: {
+            name: input.size ? `${itemName} (${input.size})` : itemName,
+            description: `Pick up: ${input.pickupSpot || (club.get('name') as string)}`,
+          },
+        },
+      },
+    ],
+    payment_intent_data: {
+      application_fee_amount: feeCents,
+      transfer_data: { destination: accountId },
+    },
+    metadata: {
+      kind: 'swag',
+      clubId: input.clubId,
+      itemId: input.itemId,
+      itemName,
+      size: input.size,
+      pickupSpot: input.pickupSpot,
+      buyerName: input.name,
+      supporterUid: uid ?? '',
+      feeCents: String(feeCents),
+    },
+    success_url: `${appUrl.value()}/?ordered={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${appUrl.value()}/account`,
+  })
+  return { mode: 'stripe' as const, url: session.url }
+})
 
 async function requireManager(clubId: string, email: string | undefined, verified: unknown) {
   const club = await db.doc(`clubs/${clubId}`).get()

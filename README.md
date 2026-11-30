@@ -29,7 +29,8 @@ npm run dev              # http://localhost:5173
 
 Donations use fake payments in the emulators (`PAYMENTS_MODE=fake` in
 `functions/.env.demo-trailosaurus`). Managers sign in at `/sign-in`; the seeded demo manager is
-`manager@potomba.test` / `trailosaurus`.
+`manager@potomba.test` / `trailosaurus`. The seeded trail user (points and Swag bag) is `rider@potomba.test` / `trailosaurus`;
+the emulator also shows an "Open the link (demo)" button for email-link sign-in.
 
 ## Deploying
 

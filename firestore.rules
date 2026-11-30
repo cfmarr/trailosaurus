@@ -13,6 +13,15 @@ service cloud.firestore {
       return m == null || (m.mode in ['off', 'external', 'trailosaurus'] && m.tiers is list && m.tiers.size() <= 6);
     }
 
+    function validSwagSpots() {
+      let spots = request.resource.data.get('swagPickupSpots', []);
+      return spots is list && spots.size() <= 20;
+    }
+
+    function isOwner() {
+      return request.auth != null && resource.data.get('supporterUid', null) == request.auth.uid;
+    }
+
     function validMedia() {
       return !('media' in request.resource.data)
         || (request.resource.data.media is list && request.resource.data.media.size() <= 20);
@@ -27,7 +36,8 @@ service cloud.firestore {
       // Money, payout and access fields are only written by Cloud Functions or the console.
       allow update: if isManager(clubId)
         && unchanged(['raisedByYear', 'membershipsByYear', 'memberCountByYear', 'platformFeeBps', 'stripeAccountId', 'stripeChargesEnabled'])
-        && validMembership();
+        && validMembership()
+        && validSwagSpots();
 
       // Manager access is keyed by email; each person can only check their own entry.
       match /managers/{email} {
@@ -56,13 +66,32 @@ service cloud.firestore {
 
       // Member names and emails are private to managers; only Cloud Functions write them.
       match /members/{memberId} {
-        allow read: if isManager(clubId);
+        allow read: if isManager(clubId) || isOwner();
         allow write: if false;
       }
 
       match /donations/{donationId} {
-        allow read: if isManager(clubId);
+        allow read: if isManager(clubId) || isOwner();
         allow write: if false;
+      }
+
+      // Points balances; only Cloud Functions write them.
+      match /supporters/{uid} {
+        allow read: if isManager(clubId) || (request.auth != null && request.auth.uid == uid);
+        allow write: if false;
+      }
+
+      match /swag/{itemId} {
+        allow read: if true;
+        allow write: if isManager(clubId);
+      }
+
+      // Orders are created by Cloud Functions; managers only mark them picked up.
+      match /orders/{orderId} {
+        allow read: if isManager(clubId) || isOwner();
+        allow update: if isManager(clubId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.status in ['ready', 'picked_up'];
       }
     }
   }

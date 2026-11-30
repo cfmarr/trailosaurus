@@ -54,6 +54,8 @@ export interface Club {
   membershipsByYear: Record<string, number>
   /** Memberships sold on Trailosaurus per year. Written only by Cloud Functions. */
   memberCountByYear: Record<string, number>
+  /** Where swag orders are picked up (trail days, events, a shop). */
+  swagPickupSpots: string[]
   platformFeeBps: number
   stripeAccountId: string | null
   stripeChargesEnabled: boolean
@@ -122,6 +124,8 @@ export interface Donation {
   donorEmail: string
   message: string
   mode: 'fake' | 'stripe'
+  /** Signed-in giver who earned points for this gift. */
+  supporterUid: string | null
   createdAt: number
 }
 
@@ -135,6 +139,56 @@ export interface Member {
   name: string
   email: string
   mode: 'fake' | 'stripe'
+  supporterUid: string | null
   createdAt: number
   expiresAt: number
+}
+
+/** A signed-in trail user's points with one club. Written only by Cloud Functions. */
+export interface Supporter {
+  uid: string
+  name: string
+  email: string
+  /** 1 point per whole dollar given or spent on memberships. */
+  pointsEarned: number
+  pointsSpent: number
+}
+
+export interface SwagItem {
+  id: string
+  clubId: string
+  name: string
+  description: string
+  photoUrl: string | null
+  /** Price in money, or null if it can only be had with points. */
+  priceCents: number | null
+  /** Price in points, or null if it can only be bought. */
+  pointsPrice: number | null
+  sizes: string[]
+  stock: number
+  active: boolean
+  sortOrder: number
+}
+
+export type SwagOrderStatus = 'ready' | 'picked_up'
+
+export interface SwagOrder {
+  id: string
+  clubId: string
+  itemId: string
+  itemName: string
+  size: string
+  payWith: 'points' | 'money'
+  pointsSpent: number
+  amountCents: number
+  feeCents: number
+  name: string
+  email: string
+  pickupSpot: string
+  supporterUid: string | null
+  status: SwagOrderStatus
+  /** Paid after the last one sold; the club restocks or refunds. */
+  oversold: boolean
+  mode: 'fake' | 'stripe' | 'points'
+  createdAt: number
 }

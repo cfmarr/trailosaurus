@@ -14,6 +14,7 @@ import { clubRing, clubSources, projectRing, ringProgress, trailRing } from '../
 import type { Club, Donation, Project, Trail, TrailUpdate } from '../../lib/types'
 import { MembersTab } from './MembersTab'
 import { ProjectFormModal } from './ProjectFormModal'
+import { SwagTab } from './SwagTab'
 import { TrailFormModal } from './TrailFormModal'
 import { UpdateFormModal } from './UpdateFormModal'
 
@@ -58,6 +59,7 @@ export default function AdminPage() {
           <Tabs.Tab value="trails">Trails</Tabs.Tab>
           <Tabs.Tab value="news">News</Tabs.Tab>
           <Tabs.Tab value="members">Members</Tabs.Tab>
+          <Tabs.Tab value="swag">Swag</Tabs.Tab>
           <Tabs.Tab value="money">Money</Tabs.Tab>
           <Tabs.Tab value="club">Club</Tabs.Tab>
         </Tabs.List>
@@ -72,6 +74,9 @@ export default function AdminPage() {
         </Tabs.Panel>
         <Tabs.Panel value="members">
           <MembersTab club={club} />
+        </Tabs.Panel>
+        <Tabs.Panel value="swag">
+          <SwagTab club={club} />
         </Tabs.Panel>
         <Tabs.Panel value="money">
           <MoneyTab club={club} />
