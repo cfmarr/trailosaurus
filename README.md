@@ -61,7 +61,7 @@ Deploys are skipped until an environment is set up.
 4. **Project settings → General**: add a Web app and copy its config.
 5. **Project settings → Service accounts**: generate a private key. In Google Cloud IAM,
    give that account *Editor*, *Cloud Functions Admin*, *Cloud Run Admin* and *Secret Manager
-   Secret Accessor*. Editor alone can't make the functions publicly callable or read the Stripe
+   Admin*. Editor alone can't make the functions publicly callable or let them read the Stripe
    secrets.
 6. **GitHub → Settings → Environments**: create `staging` and `production`. For
    `production`, add yourself as a required reviewer so releases wait for approval.
