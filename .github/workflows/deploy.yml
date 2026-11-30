@@ -14,6 +14,10 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
+    # One deploy per target at a time; a newer one waits instead of racing (previews just cancel).
+    concurrency:
+      group: deploy-${{ inputs.environment }}-${{ inputs.preview && github.ref || 'live' }}
+      cancel-in-progress: ${{ inputs.preview }}
     env:
       FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
       PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
