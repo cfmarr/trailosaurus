@@ -89,8 +89,19 @@ export interface Project {
   donorCount: number
   location: LngLat
   status: ProjectStatus
-  photoUrl: string | null
+  /** Ordered; the first item for the current stage is the cover. */
+  media: ProjectMedia[]
   createdAt: number
+}
+
+export type MediaStage = 'plan' | 'done'
+
+export interface ProjectMedia {
+  kind: 'photo' | 'video'
+  /** Uploaded photo URL, or a YouTube/Vimeo link. */
+  url: string
+  stage: MediaStage
+  caption: string
 }
 
 export interface TrailUpdate {

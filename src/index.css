@@ -370,3 +370,70 @@ h4 {
   background: rgba(122, 237, 234, 0.08);
   color: var(--aqua);
 }
+
+.media-thumb {
+  position: relative;
+  flex: none;
+  display: block;
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgba(239, 229, 219, 0.08);
+  box-shadow: var(--raised-sm);
+}
+
+.media-thumb img,
+.media-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.media-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.media-frame {
+  overflow: hidden;
+  border-radius: 12px;
+  background: #252b2c;
+  box-shadow: var(--raised);
+}
+
+.media-frame iframe {
+  border: 0;
+}
+
+.video-facade {
+  all: unset;
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.video-facade:focus-visible {
+  outline: 2px solid var(--aqua);
+  outline-offset: -2px;
+}
+
+.media-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px;
+}
+
+.media-strip-item {
+  border-radius: 8px;
+}
+
+.media-strip-item[data-active] .media-thumb {
+  box-shadow: 0 0 0 2px var(--aqua);
+}

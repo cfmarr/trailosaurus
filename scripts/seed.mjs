@@ -1,15 +1,22 @@
 // Seeds the Firebase emulators with the POTOMBA pilot club, its real trail lines
 // (from OpenStreetMap, see osm-trails.json) and sample projects/updates.
 // Usage: npm run emulators (in another terminal), then npm run seed
+// Staging: SEED_PROJECT_ID=<staging project> with GOOGLE_APPLICATION_CREDENTIALS (see seed-staging.yml).
 import { readFileSync } from 'node:fs'
 import { initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
 
-process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080'
-process.env.FIREBASE_AUTH_EMULATOR_HOST ??= '127.0.0.1:9099'
+const STAGING_PROJECT = process.env.SEED_PROJECT_ID
+if (STAGING_PROJECT && !STAGING_PROJECT.includes('staging')) {
+  throw new Error(`Refusing to seed ${STAGING_PROJECT}: only staging projects can be reset.`)
+}
+if (!STAGING_PROJECT) {
+  process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080'
+  process.env.FIREBASE_AUTH_EMULATOR_HOST ??= '127.0.0.1:9099'
+}
 
-const PROJECT_ID = 'demo-trailosaurus'
+const PROJECT_ID = STAGING_PROJECT || 'demo-trailosaurus'
 const CLUB_ID = 'potomba'
 const MANAGER = { email: 'manager@potomba.test', password: 'trailosaurus', displayName: 'Demo Manager' }
 const RIDER = { email: 'rider@potomba.test', password: 'trailosaurus', displayName: 'Sam Rider' }
@@ -291,8 +298,9 @@ async function ensureUser(user) {
   }
 }
 
-await ensureUser(MANAGER)
-const rider = await ensureUser(RIDER)
+// Real projects get no password accounts; managers sign in with Google.
+if (!STAGING_PROJECT) await ensureUser(MANAGER)
+const rider = STAGING_PROJECT ? null : await ensureUser(RIDER)
 
 // Sample swag. Prices and stock are made up for the demo.
 const swag = [
@@ -340,37 +348,64 @@ batch.set(clubRef, {
   stripeAccountId: null,
   stripeChargesEnabled: false,
 })
-for (const email of [MANAGER.email, 'cfmarr@gmail.com']) batch.set(clubRef.collection('managers').doc(email), { email })
+for (const email of STAGING_PROJECT ? ['cfmarr@gmail.com'] : [MANAGER.email, 'cfmarr@gmail.com']) batch.set(clubRef.collection('managers').doc(email), { email })
 for (const { id, ...trail } of trails) batch.set(clubRef.collection('trails').doc(id), { clubId: CLUB_ID, ...trail })
+// Sample media for the demo: public-domain / CC0 photos from Wikimedia Commons and public YouTube videos.
+const photo = (url, caption, stage = 'plan') => ({ kind: 'photo', url, stage, caption })
+const video = (url, caption, stage = 'plan') => ({ kind: 'video', url, stage, caption })
+const MEDIA = {
+  'creek-bridge': [
+    photo('https://upload.wikimedia.org/wikipedia/commons/thumb/7/74/Kiwarrak_Mountain_Bike_Park_wooden_bridge_over_gully.jpg/500px-Kiwarrak_Mountain_Bike_Park_wooden_bridge_over_gully.jpg', 'Sample photo: a timber bridge like the one we will build'),
+    video('https://www.youtube.com/watch?v=3XBwsJytTSI', 'Sample video: how a heavy-duty trail bridge comes together'),
+  ],
+  'trailhead-kiosk': [
+    photo('https://upload.wikimedia.org/wikipedia/commons/thumb/f/f7/Information_Kiosk_%2854406876692%29.jpg/500px-Information_Kiosk_%2854406876692%29.jpg', 'Sample photo: a roofed kiosk like the one planned'),
+  ],
+  'rock-garden': [
+    photo('https://upload.wikimedia.org/wikipedia/commons/thumb/9/97/BLM-Colorado_Trail_Construction_with_partners_and_volunteers_%2852424704837%29.jpg/500px-BLM-Colorado_Trail_Construction_with_partners_and_volunteers_%2852424704837%29.jpg', 'Sample photo: volunteer build day', 'done'),
+  ],
+  'flow-corridor': [
+    photo('https://upload.wikimedia.org/wikipedia/commons/thumb/3/32/Wilderness_Volunteers%27_Rainbow_Rim_Trail_Extension_Project_2019_%2848883022873%29.jpg/500px-Wilderness_Volunteers%27_Rainbow_Rim_Trail_Extension_Project_2019_%2848883022873%29.jpg', 'Sample photo: clearing a new corridor'),
+    video('https://www.youtube.com/watch?v=-TuZ3tE_rWc', 'Sample video: how new singletrack gets built'),
+  ],
+  'flow-berms': [
+    photo('https://upload.wikimedia.org/wikipedia/commons/thumb/c/c2/Hartman_Rocks_Trails_in_Colorado_%2820317421624%29.jpg/500px-Hartman_Rocks_Trails_in_Colorado_%2820317421624%29.jpg', 'Sample photo: the kind of flow we are after'),
+  ],
+}
+
 projects.forEach(({ id, ...project }, i) =>
   batch.set(clubRef.collection('projects').doc(id), {
     clubId: CLUB_ID,
-    photoUrl: null,
+    media: MEDIA[id] ?? [],
     createdAt: now - (projects.length - i) * day,
     ...project,
   }),
 )
 for (const { id, ...item } of swag) batch.set(clubRef.collection('swag').doc(id), { clubId: CLUB_ID, ...item })
-for (const [id, projectKey, amountCents, daysAgo] of riderGifts) {
-  const projectId = projects.find((p) => p.id.includes(projectKey))?.id ?? projects[0].id
-  batch.set(clubRef.collection('donations').doc(id), {
-    clubId: CLUB_ID, projectId, amountCents, feeCents: Math.round(amountCents * 0.05), donorName: RIDER.displayName,
-    donorEmail: RIDER.email, message: '', mode: 'fake', supporterUid: rider.uid, createdAt: now - daysAgo * day,
+if (rider) {
+  for (const [id, projectKey, amountCents, daysAgo] of riderGifts) {
+    const projectId = projects.find((p) => p.id.includes(projectKey))?.id ?? projects[0].id
+    batch.set(clubRef.collection('donations').doc(id), {
+      clubId: CLUB_ID, projectId, amountCents, feeCents: Math.round(amountCents * 0.05), donorName: RIDER.displayName,
+      donorEmail: RIDER.email, message: '', mode: 'fake', supporterUid: rider.uid, createdAt: now - daysAgo * day,
+    })
+  }
+  batch.set(clubRef.collection('supporters').doc(rider.uid), {
+    uid: rider.uid, name: RIDER.displayName, email: RIDER.email, pointsEarned: 185, pointsSpent: 40, createdAt: now - 30 * day,
+  })
+  batch.set(clubRef.collection('orders').doc('rider-order-1'), {
+    clubId: CLUB_ID, itemId: 'stickers', itemName: 'Sticker pack', size: '', payWith: 'points', pointsSpent: 40,
+    amountCents: 0, feeCents: 0, name: RIDER.displayName, email: RIDER.email, pickupSpot: pickupSpots[1],
+    supporterUid: rider.uid, status: 'ready', mode: 'points', createdAt: now - 5 * day,
   })
 }
-batch.set(clubRef.collection('supporters').doc(rider.uid), {
-  uid: rider.uid, name: RIDER.displayName, email: RIDER.email, pointsEarned: 185, pointsSpent: 40, createdAt: now - 30 * day,
-})
-batch.set(clubRef.collection('orders').doc('rider-order-1'), {
-  clubId: CLUB_ID, itemId: 'stickers', itemName: 'Sticker pack', size: '', payWith: 'points', pointsSpent: 40,
-  amountCents: 0, feeCents: 0, name: RIDER.displayName, email: RIDER.email, pickupSpot: pickupSpots[1],
-  supporterUid: rider.uid, status: 'ready', mode: 'points', createdAt: now - 5 * day,
-})
 for (const { id, ...member } of members) batch.set(clubRef.collection('members').doc(id), member)
 for (const { id, ...update } of updates)
   batch.set(clubRef.collection('updates').doc(id), { clubId: CLUB_ID, photoUrl: null, ...update })
 await batch.commit()
 
 console.log(`Seeded club "${CLUB_ID}" with ${trails.length} trails, ${projects.length} projects.`)
-console.log(`Manager sign-in: ${MANAGER.email} / ${MANAGER.password}`)
-console.log(`Trail user sign-in: ${RIDER.email} / ${RIDER.password}`)
+if (!STAGING_PROJECT) {
+  console.log(`Manager sign-in: ${MANAGER.email} / ${MANAGER.password}`)
+  console.log(`Trail user sign-in: ${RIDER.email} / ${RIDER.password}`)
+}
