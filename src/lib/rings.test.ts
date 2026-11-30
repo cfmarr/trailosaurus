@@ -16,7 +16,7 @@ function project(overrides: Partial<Project>): Project {
     donorCount: 0,
     location: [0, 0],
     status: 'funding',
-    photoUrl: null,
+    media: [],
     createdAt: 0,
     ...overrides,
   }
