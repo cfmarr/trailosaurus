@@ -50,7 +50,7 @@ Until staging has both Stripe keys it runs as a demo: payments are fake (no card
 the sign-in pages show **Demo manager** and **Demo trail user** buttons, backed by the
 password accounts that the reset workflow creates. Email/Password sign-in must be enabled in
 Firebase Auth. Anyone with the staging link can use them, and the reset workflow restores the
-data.
+data. After adding both Stripe keys, run the reset once more to remove the demo accounts.
 Deploys are skipped until an environment is set up.
 
 ### One-time setup (per project: `trailosaurus-staging`, then production)

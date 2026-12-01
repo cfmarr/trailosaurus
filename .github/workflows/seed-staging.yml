@@ -18,6 +18,8 @@ jobs:
       - name: Seed
         env:
           SEED_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          # Same rule as deploy.yml's VITE_DEMO_MODE: demo accounts only until both Stripe keys are set.
+          DEMO_ACCOUNTS: ${{ secrets.STRIPE_SECRET_KEY == '' || secrets.STRIPE_WEBHOOK_SECRET == '' }}
         run: |
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
           GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" npm run seed

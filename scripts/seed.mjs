@@ -298,16 +298,22 @@ async function ensureUser(user) {
   }
 }
 
-// Demo password accounts back the "Demo manager" / "Demo trail user" buttons (emulator and staging only).
+// Demo password accounts back the "Demo manager" / "Demo trail user" buttons. Staging keeps them only
+// while it runs as a demo (no Stripe keys); otherwise they're removed.
+const demoAccounts = !STAGING_PROJECT || process.env.DEMO_ACCOUNTS === 'true'
+async function removeUser(user) {
+  const existing = await auth.getUserByEmail(user.email).catch(() => null)
+  if (existing) await auth.deleteUser(existing.uid)
+}
 // Staging still seeds if Firebase Auth isn't set up yet; only the demo buttons are missing.
-const rider = await Promise.all([ensureUser(MANAGER), ensureUser(RIDER)]).then(
-  ([, r]) => r,
-  (err) => {
-    if (!STAGING_PROJECT) throw err
-    console.log(`::warning::Demo accounts not created (${err.code ?? err.message}). Turn on Email/Password sign-in in Firebase Auth, then reset again.`)
-    return null
-  },
-)
+const rider = await (demoAccounts
+  ? Promise.all([ensureUser(MANAGER), ensureUser(RIDER)]).then(([, r]) => r)
+  : Promise.all([removeUser(MANAGER), removeUser(RIDER)]).then(() => null)
+).catch((err) => {
+  if (!STAGING_PROJECT) throw err
+  console.log(`::warning::Demo accounts not updated (${err.code ?? err.message}). Turn on Email/Password sign-in in Firebase Auth, then reset again.`)
+  return null
+})
 
 // Sample swag. Prices and stock are made up for the demo.
 const swag = [
@@ -357,7 +363,7 @@ batch.set(clubRef, {
   stripeAccountId: null,
   stripeChargesEnabled: false,
 })
-for (const email of [MANAGER.email, 'cfmarr@gmail.com']) batch.set(clubRef.collection('managers').doc(email), { email })
+for (const email of rider ? [MANAGER.email, 'cfmarr@gmail.com'] : ['cfmarr@gmail.com']) batch.set(clubRef.collection('managers').doc(email), { email })
 for (const { id, ...trail } of trails) batch.set(clubRef.collection('trails').doc(id), { clubId: CLUB_ID, ...trail })
 // Sample media for the demo: public-domain / CC0 photos from Wikimedia Commons and public YouTube videos.
 const photo = (url, caption, stage = 'plan') => ({ kind: 'photo', url, stage, caption })
@@ -414,5 +420,7 @@ for (const { id, ...update } of updates)
 await batch.commit()
 
 console.log(`Seeded club "${CLUB_ID}" with ${trails.length} trails, ${projects.length} projects.`)
-console.log(`Manager sign-in: ${MANAGER.email} / ${MANAGER.password}`)
-console.log(`Trail user sign-in: ${RIDER.email} / ${RIDER.password}`)
+if (rider) {
+  console.log(`Manager sign-in: ${MANAGER.email} / ${MANAGER.password}`)
+  console.log(`Trail user sign-in: ${RIDER.email} / ${RIDER.password}`)
+}
