@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useClubData } from '../lib/ClubDataContext'
-import { auth, googleProvider, useEmulators } from '../lib/firebase'
+import { auth, demoMode, googleProvider } from '../lib/firebase'
 
 export default function SignInPage() {
   const { user, isManager, signOut } = useAuth()
@@ -60,7 +60,7 @@ export default function SignInPage() {
           >
             Continue with Google
           </Button>
-          {useEmulators && (
+          {demoMode && (
             <Button
               size="md"
               variant="default"
@@ -68,7 +68,7 @@ export default function SignInPage() {
                 run(() => signInWithEmailAndPassword(auth, 'manager@potomba.test', 'trailosaurus'))
               }
             >
-              Demo manager (emulator)
+              Demo manager
             </Button>
           )}
           <Button component={Link} to="/" variant="subtle" color="gray">

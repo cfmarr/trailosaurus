@@ -298,9 +298,22 @@ async function ensureUser(user) {
   }
 }
 
-// Real projects get no password accounts; managers sign in with Google.
-if (!STAGING_PROJECT) await ensureUser(MANAGER)
-const rider = STAGING_PROJECT ? null : await ensureUser(RIDER)
+// Demo password accounts back the "Demo manager" / "Demo trail user" buttons. Staging keeps them only
+// while it runs as a demo (no Stripe keys); otherwise they're removed.
+const demoAccounts = !STAGING_PROJECT || process.env.DEMO_ACCOUNTS === 'true'
+async function removeUser(user) {
+  const existing = await auth.getUserByEmail(user.email).catch(() => null)
+  if (existing) await auth.deleteUser(existing.uid)
+}
+// Staging still seeds if Firebase Auth isn't set up yet; only the demo buttons are missing.
+const rider = await (demoAccounts
+  ? Promise.all([ensureUser(MANAGER), ensureUser(RIDER)]).then(([, r]) => r)
+  : Promise.all([removeUser(MANAGER), removeUser(RIDER)]).then(() => null)
+).catch((err) => {
+  if (!STAGING_PROJECT) throw err
+  console.log(`::warning::Demo accounts not updated (${err.code ?? err.message}). Turn on Email/Password sign-in in Firebase Auth, then reset again.`)
+  return null
+})
 
 // Sample swag. Prices and stock are made up for the demo.
 const swag = [
@@ -319,6 +332,8 @@ const riderGifts = [
   ['rider-gift-2', 'bridge', 8_500, 12],
 ]
 const clubRef = db.doc(`clubs/${CLUB_ID}`)
+// A reset starts clean, so no gifts, orders or members from earlier demo checkouts linger.
+await db.recursiveDelete(clubRef)
 const batch = db.batch()
 batch.set(clubRef, {
   name: 'Potawatomi Mountain Bike Association',
@@ -348,7 +363,7 @@ batch.set(clubRef, {
   stripeAccountId: null,
   stripeChargesEnabled: false,
 })
-for (const email of STAGING_PROJECT ? ['cfmarr@gmail.com'] : [MANAGER.email, 'cfmarr@gmail.com']) batch.set(clubRef.collection('managers').doc(email), { email })
+for (const email of rider ? [MANAGER.email, 'cfmarr@gmail.com'] : ['cfmarr@gmail.com']) batch.set(clubRef.collection('managers').doc(email), { email })
 for (const { id, ...trail } of trails) batch.set(clubRef.collection('trails').doc(id), { clubId: CLUB_ID, ...trail })
 // Sample media for the demo: public-domain / CC0 photos from Wikimedia Commons and public YouTube videos.
 const photo = (url, caption, stage = 'plan') => ({ kind: 'photo', url, stage, caption })
@@ -405,7 +420,7 @@ for (const { id, ...update } of updates)
 await batch.commit()
 
 console.log(`Seeded club "${CLUB_ID}" with ${trails.length} trails, ${projects.length} projects.`)
-if (!STAGING_PROJECT) {
+if (rider) {
   console.log(`Manager sign-in: ${MANAGER.email} / ${MANAGER.password}`)
   console.log(`Trail user sign-in: ${RIDER.email} / ${RIDER.password}`)
 }

@@ -7,7 +7,7 @@ import { useAuth } from '../../auth/AuthContext'
 import { RING_COLORS, Rings } from '../../components/Rings'
 import { useClubData } from '../../lib/ClubDataContext'
 import { connectStripe, saveClubSettings, saveOtherFunds, subscribeDonations } from '../../lib/data'
-import { useEmulators } from '../../lib/firebase'
+import { demoMode } from '../../lib/firebase'
 import { pathLengthMiles } from '../../lib/geo'
 import { formatCents } from '../../lib/money'
 import { clubRing, clubSources, projectRing, ringProgress, trailRing } from '../../lib/rings'
@@ -249,7 +249,7 @@ function MoneyTab({ club }: { club: Club }) {
             <Text size="sm" c="dimmed">
               {club.stripeChargesEnabled
                 ? 'Stripe is connected. Donations pay out to the club automatically.'
-                : useEmulators
+                : demoMode
                   ? 'Demo mode: donations are recorded without charging a card.'
                   : 'Connect Stripe so donations can pay out to the club.'}
             </Text>
