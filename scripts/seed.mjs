@@ -298,9 +298,9 @@ async function ensureUser(user) {
   }
 }
 
-// Real projects get no password accounts; managers sign in with Google.
-if (!STAGING_PROJECT) await ensureUser(MANAGER)
-const rider = STAGING_PROJECT ? null : await ensureUser(RIDER)
+// Demo password accounts back the "Demo manager" / "Demo trail user" buttons (emulator and staging only).
+await ensureUser(MANAGER)
+const rider = await ensureUser(RIDER)
 
 // Sample swag. Prices and stock are made up for the demo.
 const swag = [
@@ -348,7 +348,7 @@ batch.set(clubRef, {
   stripeAccountId: null,
   stripeChargesEnabled: false,
 })
-for (const email of STAGING_PROJECT ? ['cfmarr@gmail.com'] : [MANAGER.email, 'cfmarr@gmail.com']) batch.set(clubRef.collection('managers').doc(email), { email })
+for (const email of [MANAGER.email, 'cfmarr@gmail.com']) batch.set(clubRef.collection('managers').doc(email), { email })
 for (const { id, ...trail } of trails) batch.set(clubRef.collection('trails').doc(id), { clubId: CLUB_ID, ...trail })
 // Sample media for the demo: public-domain / CC0 photos from Wikimedia Commons and public YouTube videos.
 const photo = (url, caption, stage = 'plan') => ({ kind: 'photo', url, stage, caption })
@@ -405,7 +405,5 @@ for (const { id, ...update } of updates)
 await batch.commit()
 
 console.log(`Seeded club "${CLUB_ID}" with ${trails.length} trails, ${projects.length} projects.`)
-if (!STAGING_PROJECT) {
-  console.log(`Manager sign-in: ${MANAGER.email} / ${MANAGER.password}`)
-  console.log(`Trail user sign-in: ${RIDER.email} / ${RIDER.password}`)
-}
+console.log(`Manager sign-in: ${MANAGER.email} / ${MANAGER.password}`)
+console.log(`Trail user sign-in: ${RIDER.email} / ${RIDER.password}`)

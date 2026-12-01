@@ -5,6 +5,8 @@ import { getFunctions } from 'firebase/functions'
 import { connectStorageEmulator, getStorage } from 'firebase/storage'
 
 export const useEmulators = import.meta.env.VITE_USE_EMULATORS === 'true'
+/** Fake payments and demo sign-in: the local emulators, and the staging project until it has Stripe keys. */
+export const demoMode = useEmulators || import.meta.env.VITE_DEMO_MODE === 'true'
 export const clubId: string = import.meta.env.VITE_CLUB_ID || 'potomba'
 
 const firebaseConfig = useEmulators

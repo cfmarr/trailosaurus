@@ -45,6 +45,12 @@ GitHub Actions use two Firebase projects:
 
 Preview links share staging's database and functions, so new rules and functions reach a
 preview only after the PR merges and deploys to staging.
+
+Until staging has both Stripe keys it runs as a demo: payments are fake (no card is charged) and
+the sign-in pages show **Demo manager** and **Demo trail user** buttons, backed by the
+password accounts that the reset workflow creates. Email/Password sign-in must be enabled in
+Firebase Auth. Anyone with the staging link can use them, and the reset workflow restores the
+data.
 Deploys are skipped until an environment is set up.
 
 ### One-time setup (per project: `trailosaurus-staging`, then production)

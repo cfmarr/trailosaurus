@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { useClubData } from '../lib/ClubDataContext'
 import { startMembership } from '../lib/data'
-import { useEmulators } from '../lib/firebase'
+import { demoMode } from '../lib/firebase'
 import { formatCents, platformFeeCents } from '../lib/money'
 import { formatPoints, pointsFor } from '../lib/points'
 import { clubRing, ringProgress } from '../lib/rings'
@@ -29,7 +29,7 @@ export function MembershipCard({ club }: { club: Club }) {
   const { mode, pitch, tiers, externalUrl } = club.membership
   const host = mode === 'external' ? externalHost(externalUrl) : null
   // Without Stripe connected every checkout would fail, so only the emulator can sell before then.
-  const sellsHere = mode === 'trailosaurus' && tiers.length > 0 && (club.stripeChargesEnabled || useEmulators)
+  const sellsHere = mode === 'trailosaurus' && tiers.length > 0 && (club.stripeChargesEnabled || demoMode)
   if (!sellsHere && !host) return null
   const joinedThisYear = club.memberCountByYear[String(club.goalYear)] ?? 0
 
@@ -162,7 +162,7 @@ function JoinForm({ club, onDone }: { club: Club; onDone: (r: { tier: Membership
         onChange={(e) => setEmail(e.currentTarget.value)}
         error={email && !emailValid ? 'That email address does not look right' : undefined}
       />
-      {useEmulators && (
+      {demoMode && (
         <Alert icon={<IconInfoCircle />} color="yellow" variant="light" p="xs">
           Demo mode: no card is charged.
         </Alert>

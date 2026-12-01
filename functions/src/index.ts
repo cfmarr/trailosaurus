@@ -10,6 +10,11 @@ const db = getFirestore()
 /** "fake" records donations instantly with no payment; "stripe" uses Stripe Checkout + Connect. */
 const paymentsMode = defineString('PAYMENTS_MODE', { default: 'fake' })
 /** Public origin of the web app, used for Stripe redirect URLs. */
+/** Lets staging take fake payments (no card charged) until it has Stripe keys. Ignored on other projects. */
+const demoPayments = defineString('DEMO_PAYMENTS', { default: 'false' })
+const fakePaymentsAllowed = () =>
+  process.env.FUNCTIONS_EMULATOR === 'true' ||
+  (demoPayments.value() === 'true' && (process.env.GCLOUD_PROJECT ?? '').includes('staging'))
 const appUrl = defineString('APP_URL', { default: 'http://localhost:5173' })
 const stripeSecretKey = defineSecret('STRIPE_SECRET_KEY')
 const stripeWebhookSecret = defineSecret('STRIPE_WEBHOOK_SECRET')
@@ -234,7 +239,7 @@ export const startMembership = onCall({ secrets: [stripeSecretKey] }, async (req
   }
 
   if (paymentsMode.value() !== 'stripe') {
-    if (process.env.FUNCTIONS_EMULATOR !== 'true') {
+    if (!fakePaymentsAllowed()) {
       throw new HttpsError('failed-precondition', 'Memberships are not enabled yet.')
     }
     const { expiresAt } = await recordMembership(club.ref.collection('members').doc().id, record, 'fake')
@@ -299,7 +304,7 @@ export const startDonation = onCall({ secrets: [stripeSecretKey] }, async (reque
   }
 
   if (paymentsMode.value() !== 'stripe') {
-    if (process.env.FUNCTIONS_EMULATOR !== 'true') {
+    if (!fakePaymentsAllowed()) {
       throw new HttpsError('failed-precondition', 'Donations are not enabled yet.')
     }
     const donationRef = clubRef.collection('donations').doc()
@@ -610,7 +615,7 @@ export const orderSwag = onCall({ secrets: [stripeSecretKey] }, async (request) 
   }
 
   if (paymentsMode.value() !== 'stripe') {
-    if (process.env.FUNCTIONS_EMULATOR !== 'true') {
+    if (!fakePaymentsAllowed()) {
       throw new HttpsError('failed-precondition', 'Swag sales are not enabled yet.')
     }
     const orderId = clubRef.collection('orders').doc().id

@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { useClubData } from '../lib/ClubDataContext'
 import { orderSwag } from '../lib/data'
-import { useEmulators } from '../lib/firebase'
+import { demoMode } from '../lib/firebase'
 import { formatCents } from '../lib/money'
 import { formatPoints, pointsBalance } from '../lib/points'
 import type { Club, SwagItem } from '../lib/types'
@@ -23,7 +23,7 @@ export function SwagBag({ club }: { club: Club }) {
   const { swag } = useClubData()
   const { user, supporter } = useAuth()
   const [open, setOpen] = useState<SwagItem | null>(null)
-  const sellsForMoney = club.stripeChargesEnabled || useEmulators
+  const sellsForMoney = club.stripeChargesEnabled || demoMode
   const balance = pointsBalance(supporter)
   const signedIn = Boolean(user?.emailVerified)
   // Items you can get with points now first, then the closest to reach, then cash only, then sold out.
@@ -189,7 +189,7 @@ function SwagModal({ club, item, sellsForMoney, onClose }: { club: Club; item: S
               <TextInput label="Email" description="For your receipt" type="email" value={email} onChange={(e) => setEmail(e.currentTarget.value)} />
             </>
           )}
-          {payWith === 'money' && useEmulators && (
+          {payWith === 'money' && demoMode && (
             <Alert icon={<IconInfoCircle />} color="yellow" variant="light" p="xs">
               Demo mode: no card is charged.
             </Alert>

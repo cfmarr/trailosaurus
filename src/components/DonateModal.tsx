@@ -17,7 +17,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useClubData } from '../lib/ClubDataContext'
 import { startDonation } from '../lib/data'
-import { useEmulators } from '../lib/firebase'
+import { demoMode } from '../lib/firebase'
 import { formatPoints, pointsFor } from '../lib/points'
 import { formatCents, MAX_DONATION_CENTS, MIN_DONATION_CENTS, parseDollars, platformFeeCents } from '../lib/money'
 import {
@@ -178,7 +178,7 @@ function DonateForm({
         onChange={(e) => setMessage(e.currentTarget.value)}
       />
 
-      {useEmulators && (
+      {demoMode && (
         <Alert icon={<IconInfoCircle />} color="yellow" variant="light" p="xs">
           Demo mode: no card is charged.
         </Alert>

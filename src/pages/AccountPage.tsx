@@ -29,7 +29,7 @@ import { RING_COLORS, Rings } from '../components/Rings'
 import { SwagBag } from '../components/Swag'
 import { useClubData } from '../lib/ClubDataContext'
 import { subscribeMyActivity, type MyActivity } from '../lib/data'
-import { auth, googleProvider, useEmulators } from '../lib/firebase'
+import { auth, demoMode, googleProvider, useEmulators } from '../lib/firebase'
 import { formatCents } from '../lib/money'
 import { affordableSwag, formatPoints, pointsBalance, pointsFor } from '../lib/points'
 
@@ -174,12 +174,12 @@ function SignIn() {
             >
               Email me a sign-in link
             </Button>
-            {useEmulators && (
+            {demoMode && (
               <Button
                 variant="subtle"
                 onClick={() => run(() => signInWithEmailAndPassword(auth, 'rider@potomba.test', 'trailosaurus'))}
               >
-                Demo trail user (emulator)
+                Demo trail user
               </Button>
             )}
           </>
