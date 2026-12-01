@@ -326,6 +326,8 @@ const riderGifts = [
   ['rider-gift-2', 'bridge', 8_500, 12],
 ]
 const clubRef = db.doc(`clubs/${CLUB_ID}`)
+// A reset starts clean, so no gifts, orders or members from earlier demo checkouts linger.
+await db.recursiveDelete(clubRef)
 const batch = db.batch()
 batch.set(clubRef, {
   name: 'Potawatomi Mountain Bike Association',
