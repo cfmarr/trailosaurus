@@ -299,8 +299,15 @@ async function ensureUser(user) {
 }
 
 // Demo password accounts back the "Demo manager" / "Demo trail user" buttons (emulator and staging only).
-await ensureUser(MANAGER)
-const rider = await ensureUser(RIDER)
+// Staging still seeds if Firebase Auth isn't set up yet; only the demo buttons are missing.
+const rider = await Promise.all([ensureUser(MANAGER), ensureUser(RIDER)]).then(
+  ([, r]) => r,
+  (err) => {
+    if (!STAGING_PROJECT) throw err
+    console.log(`::warning::Demo accounts not created (${err.code ?? err.message}). Turn on Email/Password sign-in in Firebase Auth, then reset again.`)
+    return null
+  },
+)
 
 // Sample swag. Prices and stock are made up for the demo.
 const swag = [
