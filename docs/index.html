@@ -8,12 +8,56 @@
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <title>Trailosaurus</title>
     <style>
-      html, body { height: 100%; margin: 0; background: #384041; }
-      body { display: grid; place-items: center; }
+      html { height: 100%; background: #384041; }
+      body { min-height: 100%; margin: 0; padding: 24px 0; box-sizing: border-box; }
+      body {
+        display: grid; place-items: center; align-content: center; gap: 24px;
+        font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #fff;
+      }
+      h1 { margin: 0; font-size: clamp(2rem, 8vw, 3rem); font-weight: 800; letter-spacing: 0.02em; }
       img { width: min(60vw, 320px); height: auto; }
+      button {
+        font: inherit; color: #fff; background: none; cursor: pointer;
+        border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 999px; padding: 6px 20px;
+      }
+      button:hover { border-color: #7aedea; color: #7aedea; }
+      button:focus-visible { outline: 2px solid #7aedea; outline-offset: 2px; }
+      dialog {
+        box-sizing: border-box; width: min(90vw, 480px); padding: 0; border: 1px solid #7aedea; border-radius: 12px;
+        background: #384041; color: #fff;
+      }
+      dialog:focus { outline: none; }
+      /* Padding lives on the inner panel so a click on the dialog element itself is a backdrop click. */
+      dialog > div { padding: 24px 28px; }
+      dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+      dialog h2 { margin: 0 0 12px; font-size: 1.25rem; color: #7aedea; }
+      dialog p { margin: 0 0 16px; }
+      dialog form { text-align: right; margin: 8px 0 0; }
     </style>
   </head>
   <body>
-    <img src="/logo.svg" alt="Trailosaurus" />
+    <h1>Trailosaurus</h1>
+    <img src="/logo.svg" alt="" />
+    <button type="button" id="about-open">Mission</button>
+
+    <dialog id="about" aria-labelledby="about-title">
+      <div>
+        <h2 id="about-title">Our mission</h2>
+        <p>
+          Trailosaurus helps the clubs who build and care for dirt trails raise the money to keep them
+          growing. Open the map, find a trail you love, and chip in toward a real piece of the work: a
+          bridge, a reroute, a new loop.
+        </p>
+        <p>Small gifts close big rings. Coming soon.</p>
+        <form method="dialog"><button>Close</button></form>
+      </div>
+    </dialog>
+
+    <script>
+      const about = document.getElementById('about')
+      document.getElementById('about-open').onclick = () => about.showModal()
+      about.onclick = (e) => { if (e.target === about) about.close() }
+      if (location.hash === '#about') about.showModal()
+    </script>
   </body>
 </html>
